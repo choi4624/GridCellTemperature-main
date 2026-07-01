@@ -469,7 +469,7 @@ namespace GridCellTemperature.Access
 			}
 
 			if (!ThermalBuildingResolver.TryResolveProfile(building, out var profile)
-			    || !ThermalBuildingResolver.NeedsPeriodicUpdate(profile))
+			    || !ThermalBuildingResolver.NeedsPeriodicUpdate(building, profile))
 			{
 				return;
 			}
@@ -505,12 +505,17 @@ namespace GridCellTemperature.Access
 		}
 	}
 
-	[HarmonyPatch(typeof(Building), nameof(Building.GetInspectString))]
-	public static class Building_GetInspectString
+	[HarmonyPatch(typeof(ThingWithComps), nameof(ThingWithComps.GetInspectString))]
+	public static class ThingWithComps_GetInspectString_Thermal
 	{
-		public static void Postfix(Building __instance, ref string __result)
+		public static void Postfix(ThingWithComps __instance, ref string __result)
 		{
-			var info = ThermalBuildingUtil.GetInspectThermalInfo(__instance);
+			if (__instance is not Building building)
+			{
+				return;
+			}
+
+			var info = ThermalBuildingUtil.GetInspectThermalInfo(building);
 			if (info == null)
 			{
 				return;

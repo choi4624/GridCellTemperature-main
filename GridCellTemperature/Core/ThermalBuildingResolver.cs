@@ -40,11 +40,12 @@ namespace GridCellTemperature.Core
 					return false;
 				}
 
+				var role = NormalizeRole(building, ext.role);
 				profile = new ResolvedThermalProfile(
-					ext.role,
+					role,
 					ext.HasThermalExchangeCoeff
 						? ext.thermalExchangeCoeff
-						: GetDefaultCoeffForRole(ext.role),
+						: GetDefaultCoeffForRole(role),
 					fromExtension: true);
 				return true;
 			}
@@ -57,6 +58,7 @@ namespace GridCellTemperature.Core
 			{
 				ThermalBuildingRole.Door => Settings.doorExchangeCoeff.Value,
 				ThermalBuildingRole.VacuumPassable => Settings.vacuumPassableExchangeCoeff.Value,
+				ThermalBuildingRole.VacuumBarrier => Settings.wallMassDiffusivity.Value,
 				ThermalBuildingRole.Ventilation
 					or ThermalBuildingRole.OverWallThermal
 					or ThermalBuildingRole.PassableBuilding => Settings.passableBuildingExchangeCoeff.Value,
@@ -69,6 +71,15 @@ namespace GridCellTemperature.Core
 		{
 			profile = default;
 			var def = building.def;
+
+			if (building is Building_VacBarrier)
+			{
+				profile = new ResolvedThermalProfile(
+					ThermalBuildingRole.VacuumBarrier,
+					Settings.wallMassDiffusivity.Value,
+					fromExtension: false);
+				return true;
+			}
 
 			if (building is Building_Door)
 			{
@@ -165,18 +176,23 @@ namespace GridCellTemperature.Core
 				&& def.coversFloor;
 		}
 
-		private static bool IsVacuumPassableType(Building building)
+		private static bool IsVacuumPassableType(Building building) =>
+			building.def.defName == "AnimalFlap";
+
+		private static ThermalBuildingRole NormalizeRole(Building building, ThermalBuildingRole role)
 		{
-			if (building is Building_VacBarrier)
+			if (building is Building_VacBarrier
+			    && role is ThermalBuildingRole.VacuumPassable or ThermalBuildingRole.Door)
 			{
-				return true;
+				return ThermalBuildingRole.VacuumBarrier;
 			}
 
-			return building.def.defName == "AnimalFlap";
+			return role;
 		}
 
-		public static bool NeedsPeriodicUpdate(ResolvedThermalProfile profile) =>
-			profile.Role is ThermalBuildingRole.Ventilation
+		public static bool NeedsPeriodicUpdate(Building building, ResolvedThermalProfile profile) =>
+			building is Building_VacBarrier
+			|| profile.Role is ThermalBuildingRole.Ventilation
 				or ThermalBuildingRole.OverWallThermal
 				or ThermalBuildingRole.VacuumPassable;
 	}

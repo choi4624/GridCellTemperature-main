@@ -6,5 +6,7 @@
   <GridCellTemperature.ThermalDefaultWall>열교환 (기본 벽): {0}</GridCellTemperature.ThermalDefaultWall>
   <GridCellTemperature.ThermalHeating>그리드 가열</GridCellTemperature.ThermalHeating>
   <GridCellTemperature.ThermalCooling>그리드 냉각</GridCellTemperature.ThermalCooling>
+  <GridCellTemperature.ThermalVacBarrierBlocking>열 차단 (전원 켜짐): {0}</GridCellTemperature.ThermalVacBarrierBlocking>
+  <GridCellTemperature.ThermalVacBarrierPassing>열 통과 (전원 꺼짐): {0}</GridCellTemperature.ThermalVacBarrierPassing>
 
 </LanguageData>

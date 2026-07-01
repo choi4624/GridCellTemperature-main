@@ -7,9 +7,7 @@ namespace GridCellTemperature.Defs
 		public ThermalBuildingRole role;
 
 		/// <summary>
-		/// Exchange coefficient while the building is in its regulated state
-		/// (door closed, vent on, vacuum field active, barrier present, etc.).
-		/// When not regulated, the grid falls back to global air or wall coefficients.
+		/// Neighbor exchange weight while regulated. 1.0 = air-like; values above 1 exchange faster.
 		/// </summary>
 		public float thermalExchangeCoeff = -1f;
 
@@ -24,6 +22,7 @@ namespace GridCellTemperature.Defs
 		public bool RequiresThermalExchangeCoeff =>
 			role is ThermalBuildingRole.Door
 				or ThermalBuildingRole.VacuumPassable
+				or ThermalBuildingRole.VacuumBarrier
 				or ThermalBuildingRole.Ventilation
 				or ThermalBuildingRole.OverWallThermal
 				or ThermalBuildingRole.ThermalBarrier

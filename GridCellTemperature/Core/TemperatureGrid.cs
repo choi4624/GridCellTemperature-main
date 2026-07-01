@@ -11,6 +11,12 @@ namespace GridCellTemperature.Core
 	{
 		public static readonly Dictionary<int, TemperatureGrid> temperatureGrids = [];
 
+		/// <summary>
+		/// Calibrated so conductance 1.0 (air-like) matches the old 4-neighbor 0.2 step.
+		/// Values above 1 converge faster without oscillation.
+		/// </summary>
+		private const float ExchangeSharpness = 1.609437912f;
+
 		private readonly float[] _temperatures1;
 
 		private readonly float[] _temperatures2;
@@ -594,26 +600,38 @@ namespace GridCellTemperature.Core
 			}
 			cellEnergyValue *= cellEnergySign;
 
-			var sum = 0f;
+			var weightedTarget = 0f;
+			var totalWeight = 0f;
 			for (var i = 0; i < 4; i++)
 			{
 				var weight = weights[i];
-				
+				var effectiveWeight = weight;
+
 				var targetCellEnergy = temperatures[i] - outdoorTemperature;
 				var targetCellEnergySign = Mathf.Sign(targetCellEnergy);
 				var targetCellEnergyValue = Mathf.Abs(targetCellEnergy);
 				for (var c = 1; c < baseHeatTransferCoefficient; c++)
 				{
 					targetCellEnergyValue *= targetCellEnergyValue;
-					
-					weight *= weights[i];
+					effectiveWeight *= weights[i];
 				}
 				targetCellEnergyValue *= targetCellEnergySign;
 
-				var d = (targetCellEnergyValue - cellEnergyValue) * weight;
-				sum += d;
+				weightedTarget += targetCellEnergyValue * effectiveWeight;
+				totalWeight += effectiveWeight;
 			}
-			var newValue = cellEnergyValue + sum * 0.2f;
+
+			float newValue;
+			if (totalWeight > 0f)
+			{
+				var conductance = totalWeight / 4f;
+				var blend = 1f - Mathf.Exp(-ExchangeSharpness * conductance);
+				newValue = Mathf.Lerp(cellEnergyValue, weightedTarget / totalWeight, blend);
+			}
+			else
+			{
+				newValue = cellEnergyValue;
+			}
 
 			var resultSign = Mathf.Sign(newValue);
 			newValue = Mathf.Abs(newValue);

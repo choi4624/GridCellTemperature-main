@@ -8,8 +8,11 @@ namespace GridCellTemperature.Defs
 		/// <summary>Standard door: fixed exchange when open (default 1) or closed.</summary>
 		Door,
 
-		/// <summary>Passable vacuum barrier (e.g. vac barrier, animal flap). Separate from normal doors.</summary>
+		/// <summary>Passable vacuum barrier (e.g. animal flap). Separate from normal doors.</summary>
 		VacuumPassable,
+
+		/// <summary>Powered vac barrier: blocks vacuum/heat when on, exchanges when off.</summary>
+		VacuumBarrier,
 
 		/// <summary>Vent or other flick-switch ventilation. Requires thermalExchangeCoeff in XML.</summary>
 		Ventilation,

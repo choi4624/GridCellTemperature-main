@@ -55,7 +55,7 @@
     <xpath>Defs/ThingDef[defName="VacBarrier"]</xpath>
     <value>
       <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
-        <role>VacuumPassable</role>
+        <role>VacuumBarrier</role>
         <thermalExchangeCoeff>0.01</thermalExchangeCoeff>
       </li>
     </value>

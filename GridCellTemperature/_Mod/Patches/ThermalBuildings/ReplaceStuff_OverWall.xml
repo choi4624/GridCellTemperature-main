@@ -6,7 +6,7 @@
     <value>
       <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
         <role>OverWallThermal</role>
-        <thermalExchangeCoeff>1.0</thermalExchangeCoeff>
+        <thermalExchangeCoeff>2.0</thermalExchangeCoeff>
       </li>
     </value>
   </Operation>
@@ -16,7 +16,7 @@
     <value>
       <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
         <role>OverWallThermal</role>
-        <thermalExchangeCoeff>1.0</thermalExchangeCoeff>
+        <thermalExchangeCoeff>2.0</thermalExchangeCoeff>
       </li>
     </value>
   </Operation>

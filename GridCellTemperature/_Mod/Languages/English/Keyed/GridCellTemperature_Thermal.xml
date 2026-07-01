@@ -6,5 +6,7 @@
   <GridCellTemperature.ThermalDefaultWall>Heat exchange (default wall): {0}</GridCellTemperature.ThermalDefaultWall>
   <GridCellTemperature.ThermalHeating>Grid heating</GridCellTemperature.ThermalHeating>
   <GridCellTemperature.ThermalCooling>Grid cooling</GridCellTemperature.ThermalCooling>
+  <GridCellTemperature.ThermalVacBarrierBlocking>Heat sealed (powered): {0}</GridCellTemperature.ThermalVacBarrierBlocking>
+  <GridCellTemperature.ThermalVacBarrierPassing>Heat passing (unpowered): {0}</GridCellTemperature.ThermalVacBarrierPassing>
 
 </LanguageData>

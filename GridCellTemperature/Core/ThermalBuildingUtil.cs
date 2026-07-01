@@ -32,6 +32,12 @@ namespace GridCellTemperature.Core
 
 		private static void ApplyCell(Building building, ResolvedThermalProfile profile, TemperatureGrid grid, IntVec3 cell)
 		{
+			if (building is Building_VacBarrier)
+			{
+				ApplyVacBarrierCell(building, profile, grid, cell);
+				return;
+			}
+
 			if (!building.Spawned || !IsRegulatedThermalState(building, profile.Role))
 			{
 				ClearThermalCell(grid, cell, profile.Role);
@@ -45,6 +51,37 @@ namespace GridCellTemperature.Core
 			}
 
 			grid.SetThermalExchange(cell, profile.ThermalExchangeCoeff);
+		}
+
+		/// <summary>
+		/// Vac barriers are always open for pawns (FreePassage) but block vacuum/heat only while powered.
+		/// Mirrors vanilla TempEqualizeRate: 0 when on, 14 when off.
+		/// </summary>
+		private static void ApplyVacBarrierCell(Building building, ResolvedThermalProfile profile, TemperatureGrid grid, IntVec3 cell)
+		{
+			var vacBarrier = (Building_VacBarrier)building;
+
+			if (!vacBarrier.Spawned)
+			{
+				ClearVacBarrierCell(grid, cell);
+				return;
+			}
+
+			if (vacBarrier.ExchangeVacuum)
+			{
+				grid.SetWallThermalCoeff(cell, null);
+				grid.SetThermalExchange(cell, Settings.vacuumPassableExchangeCoeff.Value);
+				return;
+			}
+
+			grid.SetThermalExchange(cell, null);
+			grid.SetWallThermalCoeff(cell, profile.ThermalExchangeCoeff);
+		}
+
+		private static void ClearVacBarrierCell(TemperatureGrid grid, IntVec3 cell)
+		{
+			grid.SetWallThermalCoeff(cell, null);
+			grid.SetThermalExchange(cell, null);
 		}
 
 		private static void ClearThermalCell(TemperatureGrid grid, IntVec3 cell, ThermalBuildingRole role)
@@ -73,6 +110,7 @@ namespace GridCellTemperature.Core
 			{
 				ThermalBuildingRole.Door => building is Building_Door door && !door.Open,
 				ThermalBuildingRole.VacuumPassable => IsVacuumPassableActive(building),
+				ThermalBuildingRole.VacuumBarrier => false,
 				ThermalBuildingRole.Ventilation or ThermalBuildingRole.OverWallThermal => IsVentilationActive(building),
 				ThermalBuildingRole.ThermalBarrier
 					or ThermalBuildingRole.ImpassableBuilding
@@ -83,11 +121,6 @@ namespace GridCellTemperature.Core
 
 		public static bool IsVacuumPassableActive(Building building)
 		{
-			if (building is Building_VacBarrier vacBarrier)
-			{
-				return vacBarrier.FreePassage;
-			}
-
 			if (building is Building_Door door)
 			{
 				return door.Spawned && door.Open;
@@ -193,8 +226,13 @@ namespace GridCellTemperature.Core
 				return;
 			}
 
-			foreach (var building in map.listerBuildings.allBuildings)
+			foreach (var thing in map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial))
 			{
+				if (thing is not Building building)
+				{
+					continue;
+				}
+
 				UpdateBuilding(building);
 				RegisterThermalSource(building);
 			}
@@ -241,6 +279,23 @@ namespace GridCellTemperature.Core
 					: $"{"GridCellTemperature.ThermalCooling".Translate()}: {ext.coolingPerSecond:0.###}/s";
 			}
 
+			if (building is Building_VacBarrier vacBarrier && vacBarrier.Spawned)
+			{
+				if (vacBarrier.ExchangeVacuum)
+				{
+					return "GridCellTemperature.ThermalVacBarrierPassing".Translate(
+						Settings.vacuumPassableExchangeCoeff.Value.ToString("0.###"));
+				}
+
+				if (!ThermalBuildingResolver.TryResolveProfile(building, out var vacProfile))
+				{
+					return null;
+				}
+
+				return "GridCellTemperature.ThermalVacBarrierBlocking".Translate(
+					vacProfile.ThermalExchangeCoeff.ToString("0.###"));
+			}
+
 			if (!ThermalBuildingResolver.TryResolveProfile(building, out var profile))
 			{
 				return null;
@@ -258,6 +313,7 @@ namespace GridCellTemperature.Core
 
 		private static bool UsesWallFallbackWhenUnregulated(ThermalBuildingRole role) =>
 			role is ThermalBuildingRole.VacuumPassable
+				or ThermalBuildingRole.VacuumBarrier
 				or ThermalBuildingRole.Ventilation
 				or ThermalBuildingRole.OverWallThermal;
 	}
