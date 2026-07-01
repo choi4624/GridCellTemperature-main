@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+
+  <!-- Standard doors: open defaults to 1.0 in code; closed coeff is defined per def. -->
+  <Operation Class="PatchOperationAddModExtension">
+    <xpath>Defs/ThingDef[defName="Door"]</xpath>
+    <value>
+      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+        <role>Door</role>
+        <doorClosedExchangeCoeff>0.25</doorClosedExchangeCoeff>
+      </li>
+    </value>
+  </Operation>
+
+  <Operation Class="PatchOperationAddModExtension">
+    <xpath>Defs/ThingDef[defName="Autodoor"]</xpath>
+    <value>
+      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+        <role>Door</role>
+        <doorClosedExchangeCoeff>0.15</doorClosedExchangeCoeff>
+      </li>
+    </value>
+  </Operation>
+
+  <Operation Class="PatchOperationAddModExtension">
+    <xpath>Defs/ThingDef[defName="OrnateDoor"]</xpath>
+    <value>
+      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+        <role>Door</role>
+        <doorClosedExchangeCoeff>0.2</doorClosedExchangeCoeff>
+      </li>
+    </value>
+  </Operation>
+
+  <Operation Class="PatchOperationAddModExtension">
+    <xpath>Defs/ThingDef[defName="FenceGate"]</xpath>
+    <value>
+      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+        <role>Door</role>
+        <doorClosedExchangeCoeff>0.35</doorClosedExchangeCoeff>
+      </li>
+    </value>
+  </Operation>
+
+  <!-- Passable vacuum-exchange buildings (not normal doors). -->
+  <Operation Class="PatchOperationAddModExtension">
+    <xpath>Defs/ThingDef[defName="AnimalFlap"]</xpath>
+    <value>
+      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+        <role>VacuumPassable</role>
+        <vacuumPassableExchangeCoeff>0.5</vacuumPassableExchangeCoeff>
+        <vacuumPassableExchangeCoeffOff>0.2</vacuumPassableExchangeCoeffOff>
+      </li>
+    </value>
+  </Operation>
+
+  <Operation Class="PatchOperationAddModExtension" MayRequire="Ludeon.RimWorld.Odyssey">
+    <xpath>Defs/ThingDef[defName="VacBarrier"]</xpath>
+    <value>
+      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+        <role>VacuumPassable</role>
+        <vacuumPassableExchangeCoeff>0.85</vacuumPassableExchangeCoeff>
+        <vacuumPassableExchangeCoeffOff>0.02</vacuumPassableExchangeCoeffOff>
+      </li>
+    </value>
+  </Operation>
+
+</Patch>

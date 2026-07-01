@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+
+  <Operation Class="PatchOperationAddModExtension" MayRequire="Ludeon.RimWorld.Odyssey">
+    <xpath>Defs/ThingDef[defName="AncientFortifiedWall"]</xpath>
+    <value>
+      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+        <role>ThermalBarrier</role>
+        <wallThermalCoeff>0.005</wallThermalCoeff>
+      </li>
+    </value>
+  </Operation>
+
+  <Operation Class="PatchOperationAddModExtension" MayRequire="Ludeon.RimWorld.Odyssey">
+    <xpath>Defs/ThingDef[defName="OrbitalAncientFortifiedWall"]</xpath>
+    <value>
+      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+        <role>ThermalBarrier</role>
+        <wallThermalCoeff>0.005</wallThermalCoeff>
+      </li>
+    </value>
+  </Operation>
+
+</Patch>

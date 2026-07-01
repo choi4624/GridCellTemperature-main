@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+
+  <GridCellTemperature.ThermalOpen>Heat exchange (open)</GridCellTemperature.ThermalOpen>
+  <GridCellTemperature.ThermalClosed>Heat exchange (closed)</GridCellTemperature.ThermalClosed>
+  <GridCellTemperature.ThermalVacuumPassable>Heat exchange (vacuum passable)</GridCellTemperature.ThermalVacuumPassable>
+  <GridCellTemperature.ThermalVacuumPassableOff>Heat exchange (vacuum barrier off)</GridCellTemperature.ThermalVacuumPassableOff>
+  <GridCellTemperature.ThermalVentilation>Heat exchange (ventilation)</GridCellTemperature.ThermalVentilation>
+  <GridCellTemperature.ThermalVentilationOff>Ventilation off</GridCellTemperature.ThermalVentilationOff>
+  <GridCellTemperature.ThermalBarrier>Wall heat exchange</GridCellTemperature.ThermalBarrier>
+  <GridCellTemperature.ThermalHeating>Grid heating</GridCellTemperature.ThermalHeating>
+  <GridCellTemperature.ThermalCooling>Grid cooling</GridCellTemperature.ThermalCooling>
+
+</LanguageData>

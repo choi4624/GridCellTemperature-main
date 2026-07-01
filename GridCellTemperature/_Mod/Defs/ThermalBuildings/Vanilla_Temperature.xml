@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+
+  <Operation Class="PatchOperationAddModExtension">
+    <xpath>Defs/ThingDef[defName="Vent"]</xpath>
+    <value>
+      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+        <role>Ventilation</role>
+        <thermalExchangeCoeff>1.0</thermalExchangeCoeff>
+      </li>
+    </value>
+  </Operation>
+
+  <Operation Class="PatchOperationAddModExtension">
+    <xpath>Defs/ThingDef[defName="Cooler"]</xpath>
+    <value>
+      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+        <role>ThermalBarrier</role>
+        <wallThermalCoeff>0.01</wallThermalCoeff>
+        <coolingPerSecond>21</coolingPerSecond>
+        <heatingPerSecond>26.25</heatingPerSecond>
+      </li>
+    </value>
+  </Operation>
+
+  <Operation Class="PatchOperationAddModExtension">
+    <xpath>Defs/ThingDef[defName="Heater"]</xpath>
+    <value>
+      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+        <role>Heating</role>
+        <heatingPerSecond>21</heatingPerSecond>
+      </li>
+    </value>
+  </Operation>
+
+</Patch>

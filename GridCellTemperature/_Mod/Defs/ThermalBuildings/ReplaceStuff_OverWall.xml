@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+
+  <Operation Class="PatchOperationAddModExtension" MayRequire="Memegoddess.ReplaceStuff">
+    <xpath>Defs/ThingDef[defName="Vent_Over"]</xpath>
+    <value>
+      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+        <role>OverWallThermal</role>
+        <thermalExchangeCoeff>1.0</thermalExchangeCoeff>
+      </li>
+    </value>
+  </Operation>
+
+  <Operation Class="PatchOperationAddModExtension" MayRequire="Memegoddess.ReplaceStuff">
+    <xpath>Defs/ThingDef[defName="Vent_Over2W"]</xpath>
+    <value>
+      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+        <role>OverWallThermal</role>
+        <thermalExchangeCoeff>1.0</thermalExchangeCoeff>
+      </li>
+    </value>
+  </Operation>
+
+  <Operation Class="PatchOperationAddModExtension" MayRequire="Memegoddess.ReplaceStuff">
+    <xpath>Defs/ThingDef[defName="Cooler_Over"]</xpath>
+    <value>
+      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+        <role>OverWallThermal</role>
+        <thermalExchangeCoeff>0.35</thermalExchangeCoeff>
+        <coolingPerSecond>21</coolingPerSecond>
+        <heatingPerSecond>26.25</heatingPerSecond>
+      </li>
+    </value>
+  </Operation>
+
+  <Operation Class="PatchOperationAddModExtension" MayRequire="Memegoddess.ReplaceStuff">
+    <xpath>Defs/ThingDef[defName="Cooler_Over2W"]</xpath>
+    <value>
+      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+        <role>OverWallThermal</role>
+        <thermalExchangeCoeff>0.35</thermalExchangeCoeff>
+        <coolingPerSecond>21</coolingPerSecond>
+        <heatingPerSecond>26.25</heatingPerSecond>
+      </li>
+    </value>
+  </Operation>
+
+</Patch>
