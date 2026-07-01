@@ -33,70 +33,51 @@ namespace GridCellTemperature.Core
 
 		private static void ApplyCell(Building building, ThermalBuildingExtension ext, TemperatureGrid grid, IntVec3 cell)
 		{
-			switch (ext.role)
+			if (!building.Spawned || !IsRegulatedThermalState(building, ext) || !ext.HasThermalExchangeCoeff)
 			{
-				case ThermalBuildingRole.Door:
-					ApplyDoor(building as Building_Door, ext, grid, cell);
-					break;
-				case ThermalBuildingRole.VacuumPassable:
-					ApplyVacuumPassable(building, ext, grid, cell);
-					break;
-				case ThermalBuildingRole.Ventilation:
-				case ThermalBuildingRole.OverWallThermal:
-					ApplyVentilation(building, ext, grid, cell);
-					break;
-				case ThermalBuildingRole.ThermalBarrier:
-					ApplyThermalBarrier(building, ext, grid, cell);
-					break;
-			}
-		}
-
-		private static void ApplyDoor(Building_Door door, ThermalBuildingExtension ext, TemperatureGrid grid, IntVec3 cell)
-		{
-			if (door == null || !door.Spawned)
-			{
-				grid.SetThermalExchange(cell, null);
+				ClearThermalCell(grid, cell, ext.role);
 				return;
 			}
 
-			var coeff = door.Open ? ext.doorOpenExchangeCoeff : ext.ResolvedDoorClosedExchangeCoeff;
-			grid.SetThermalExchange(cell, coeff);
-		}
-
-		private static void ApplyVacuumPassable(Building building, ThermalBuildingExtension ext, TemperatureGrid grid, IntVec3 cell)
-		{
-			if (!building.Spawned)
+			if (ext.role == ThermalBuildingRole.ThermalBarrier)
 			{
-				grid.SetThermalExchange(cell, null);
-				return;
-			}
-
-			var coeff = IsVacuumPassableActive(building)
-				? ext.vacuumPassableExchangeCoeff
-				: ext.ResolvedVacuumPassableExchangeCoeffOff;
-			grid.SetThermalExchange(cell, coeff);
-		}
-
-		private static void ApplyVentilation(Building building, ThermalBuildingExtension ext, TemperatureGrid grid, IntVec3 cell)
-		{
-			if (!building.Spawned || !IsVentilationActive(building))
-			{
-				grid.SetThermalExchange(cell, null);
+				grid.SetWallThermalCoeff(cell, ext.thermalExchangeCoeff);
 				return;
 			}
 
 			grid.SetThermalExchange(cell, ext.thermalExchangeCoeff);
 		}
 
-		private static void ApplyThermalBarrier(Building building, ThermalBuildingExtension ext, TemperatureGrid grid, IntVec3 cell)
+		private static void ClearThermalCell(TemperatureGrid grid, IntVec3 cell, ThermalBuildingRole role)
 		{
-			if (!building.Spawned)
+			if (role == ThermalBuildingRole.ThermalBarrier)
 			{
 				grid.SetWallThermalCoeff(cell, null);
 				return;
 			}
 
-			grid.SetWallThermalCoeff(cell, ext.wallThermalCoeff);
+			grid.SetThermalExchange(cell, null);
+		}
+
+		/// <summary>
+		/// Regulated = closed door, active vent, powered vacuum passage, permanent barrier, etc.
+		/// Unregulated cells use global air (pass-through) or wall (block) coefficients.
+		/// </summary>
+		public static bool IsRegulatedThermalState(Building building, ThermalBuildingExtension ext)
+		{
+			if (!building.Spawned)
+			{
+				return false;
+			}
+
+			return ext.role switch
+			{
+				ThermalBuildingRole.Door => building is Building_Door door && !door.Open,
+				ThermalBuildingRole.VacuumPassable => IsVacuumPassableActive(building),
+				ThermalBuildingRole.Ventilation or ThermalBuildingRole.OverWallThermal => IsVentilationActive(building),
+				ThermalBuildingRole.ThermalBarrier => true,
+				_ => false,
+			};
 		}
 
 		public static bool IsVacuumPassableActive(Building building)
@@ -243,35 +224,32 @@ namespace GridCellTemperature.Core
 				return null;
 			}
 
-			switch (ext.role)
+			if (ext.role is ThermalBuildingRole.Heating or ThermalBuildingRole.Cooling)
 			{
-				case ThermalBuildingRole.Door:
-					if (building is Building_Door door)
-					{
-						return door.Open
-							? $"{"GridCellTemperature.ThermalOpen".Translate()}: {ext.doorOpenExchangeCoeff:0.###}"
-							: $"{"GridCellTemperature.ThermalClosed".Translate()}: {ext.ResolvedDoorClosedExchangeCoeff:0.###}";
-					}
-					break;
-				case ThermalBuildingRole.VacuumPassable:
-					return IsVacuumPassableActive(building)
-						? $"{"GridCellTemperature.ThermalVacuumPassable".Translate()}: {ext.vacuumPassableExchangeCoeff:0.###}"
-						: $"{"GridCellTemperature.ThermalVacuumPassableOff".Translate()}: {(ext.ResolvedVacuumPassableExchangeCoeffOff?.ToString("0.###") ?? "—")}";
-				case ThermalBuildingRole.Ventilation:
-				case ThermalBuildingRole.OverWallThermal:
-					return IsVentilationActive(building)
-						? $"{"GridCellTemperature.ThermalVentilation".Translate()}: {ext.thermalExchangeCoeff:0.###}"
-						: "GridCellTemperature.ThermalVentilationOff".Translate();
-				case ThermalBuildingRole.ThermalBarrier:
-					return $"{"GridCellTemperature.ThermalBarrier".Translate()}: {ext.wallThermalCoeff:0.###}";
-				case ThermalBuildingRole.Heating:
-					return $"{"GridCellTemperature.ThermalHeating".Translate()}: {ext.heatingPerSecond:0.###}/s";
-				case ThermalBuildingRole.Cooling:
-					return $"{"GridCellTemperature.ThermalCooling".Translate()}: {ext.coolingPerSecond:0.###}/s";
+				return ext.role == ThermalBuildingRole.Heating
+					? $"{"GridCellTemperature.ThermalHeating".Translate()}: {ext.heatingPerSecond:0.###}/s"
+					: $"{"GridCellTemperature.ThermalCooling".Translate()}: {ext.coolingPerSecond:0.###}/s";
 			}
 
-			return null;
+			if (!ext.HasThermalExchangeCoeff)
+			{
+				return null;
+			}
+
+			if (IsRegulatedThermalState(building, ext))
+			{
+				return $"{"GridCellTemperature.ThermalRegulated".Translate()}: {ext.thermalExchangeCoeff:0.###}";
+			}
+
+			return UsesWallFallbackWhenUnregulated(ext.role)
+				? "GridCellTemperature.ThermalDefaultWall".Translate(Settings.wallDiffusivity.Value.ToString("0.###"))
+				: "GridCellTemperature.ThermalDefaultPass".Translate(Settings.airDiffusivity.Value.ToString("0.###"));
 		}
+
+		private static bool UsesWallFallbackWhenUnregulated(ThermalBuildingRole role) =>
+			role is ThermalBuildingRole.VacuumPassable
+				or ThermalBuildingRole.Ventilation
+				or ThermalBuildingRole.OverWallThermal;
 	}
 
 }

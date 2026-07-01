@@ -1,13 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
 
-  <GridCellTemperature.ThermalOpen>열교환 (열림)</GridCellTemperature.ThermalOpen>
-  <GridCellTemperature.ThermalClosed>열교환 (닫힘)</GridCellTemperature.ThermalClosed>
-  <GridCellTemperature.ThermalVacuumPassable>열교환 (진공 통과)</GridCellTemperature.ThermalVacuumPassable>
-  <GridCellTemperature.ThermalVacuumPassableOff>열교환 (진공 차단 꺼짐)</GridCellTemperature.ThermalVacuumPassableOff>
-  <GridCellTemperature.ThermalVentilation>열교환 (환기)</GridCellTemperature.ThermalVentilation>
-  <GridCellTemperature.ThermalVentilationOff>환기 꺼짐</GridCellTemperature.ThermalVentilationOff>
-  <GridCellTemperature.ThermalBarrier>벽 열교환</GridCellTemperature.ThermalBarrier>
+  <GridCellTemperature.ThermalRegulated>열교환</GridCellTemperature.ThermalRegulated>
+  <GridCellTemperature.ThermalDefaultPass>열교환 (기본 공기): {0}</GridCellTemperature.ThermalDefaultPass>
+  <GridCellTemperature.ThermalDefaultWall>열교환 (기본 벽): {0}</GridCellTemperature.ThermalDefaultWall>
   <GridCellTemperature.ThermalHeating>그리드 가열</GridCellTemperature.ThermalHeating>
   <GridCellTemperature.ThermalCooling>그리드 냉각</GridCellTemperature.ThermalCooling>
 

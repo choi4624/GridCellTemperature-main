@@ -21,16 +21,10 @@ namespace GridCellTemperature
 					continue;
 				}
 
-				if (ext.RequiresThermalExchangeCoeff && ext.thermalExchangeCoeff <= 0f)
+				if (ext.RequiresThermalExchangeCoeff && !ext.HasThermalExchangeCoeff)
 				{
 					Mod.Warning(
-						$"ThingDef '{def.defName}' has role {ext.role} but thermalExchangeCoeff is not set (must be > 0).");
-				}
-
-				if (ext.role == ThermalBuildingRole.Door && ext.doorClosedExchangeCoeff < 0f)
-				{
-					Mod.Warning(
-						$"ThingDef '{def.defName}' is a Door but doorClosedExchangeCoeff is not defined in XML.");
+						$"ThingDef '{def.defName}' has role {ext.role} but thermalExchangeCoeff is not set.");
 				}
 			}
 		}

@@ -2,8 +2,8 @@
 
 <ModMetaData>
   <packageId>GridCell.Temperature.Mod</packageId>
-  <name>GridCellTemperature</name>
-  <author>SuperHobbang</author>
+  <name>GridCellTemperature(forked)</name>
+  <author>choi4624</author>
   <description>Change the thermal system to a tile-based system.</description>
   <supportedVersions>
     <li>1.5</li>

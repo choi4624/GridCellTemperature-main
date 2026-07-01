@@ -6,7 +6,7 @@
     <value>
       <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
         <role>ThermalBarrier</role>
-        <wallThermalCoeff>0.005</wallThermalCoeff>
+        <thermalExchangeCoeff>0.005</thermalExchangeCoeff>
       </li>
     </value>
   </Operation>
@@ -16,7 +16,7 @@
     <value>
       <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
         <role>ThermalBarrier</role>
-        <wallThermalCoeff>0.005</wallThermalCoeff>
+        <thermalExchangeCoeff>0.005</thermalExchangeCoeff>
       </li>
     </value>
   </Operation>

@@ -23,7 +23,7 @@ namespace GridCellTemperature.Defs
 		/// <summary>Cooling source (fan, A/C). Uses coolingPerSecond when active.</summary>
 		Cooling,
 
-		/// <summary>Airtight impassable barrier (fortified wall, cooler body). Uses wallThermalCoeff on occupied cells.</summary>
+		/// <summary>Airtight impassable barrier. Uses thermalExchangeCoeff on occupied wall cells.</summary>
 		ThermalBarrier,
 	}
 

@@ -11,18 +11,22 @@ namespace GridCellTemperature.Core
 	{
 		private bool _isDirtyTemperatureValues = false;
 
-		private FieldInfo _meshesField = AccessTools.Field(typeof(CellBoolDrawer), "meshes");
-		private FieldInfo _mapSizeXField = AccessTools.Field(typeof(CellBoolDrawer), "mapSizeX");
-		private FieldInfo _mapSizeZField = AccessTools.Field(typeof(CellBoolDrawer), "mapSizeZ");
-		private FieldInfo _cellBoolGetterField = AccessTools.Field(typeof(CellBoolDrawer), "cellBoolGetter");
-		private FieldInfo _extraColorGetterField = AccessTools.Field(typeof(CellBoolDrawer), "extraColorGetter");
-		private FieldInfo _vertsField = AccessTools.Field(typeof(CellBoolDrawer), "verts");
-		private FieldInfo _trisField = AccessTools.Field(typeof(CellBoolDrawer), "tris");
-		private FieldInfo _colorsField = AccessTools.Field(typeof(CellBoolDrawer), "colors");
-		private FieldInfo _dirtyField = AccessTools.Field(typeof(CellBoolDrawer), "dirty");
+		private static readonly FieldInfo MeshesField = AccessTools.Field(typeof(CellBoolDrawer), "meshes");
+		private static readonly FieldInfo MapSizeXField = AccessTools.Field(typeof(CellBoolDrawer), "mapSizeX");
+		private static readonly FieldInfo MapSizeZField = AccessTools.Field(typeof(CellBoolDrawer), "mapSizeZ");
+		private static readonly FieldInfo CellBoolGetterField = AccessTools.Field(typeof(CellBoolDrawer), "cellBoolGetter");
+		private static readonly FieldInfo ExtraColorGetterField = AccessTools.Field(typeof(CellBoolDrawer), "extraColorGetter");
+		private static readonly FieldInfo DirtyField = AccessTools.Field(typeof(CellBoolDrawer), "dirty");
 
-		private MethodInfo _FinalizeWorkingDataIntoMeshMethod = AccessTools.Method(typeof(CellBoolDrawer), "FinalizeWorkingDataIntoMesh");
-		private MethodInfo _CreateMaterialIfNeededMeshMethod = AccessTools.Method(typeof(CellBoolDrawer), "CreateMaterialIfNeeded");
+		// RimWorld 1.6+: working buffers are static on CellBoolDrawer
+		private static readonly FieldInfo VertsField = AccessTools.Field(typeof(CellBoolDrawer), "verts");
+		private static readonly FieldInfo TrisField = AccessTools.Field(typeof(CellBoolDrawer), "tris");
+		private static readonly FieldInfo ColorsField = AccessTools.Field(typeof(CellBoolDrawer), "colors");
+
+		private static readonly MethodInfo FinalizeWorkingDataIntoMeshMethod =
+			AccessTools.Method(typeof(CellBoolDrawer), "FinalizeWorkingDataIntoMesh");
+		private static readonly MethodInfo CreateMaterialIfNeededMethod =
+			AccessTools.Method(typeof(CellBoolDrawer), "CreateMaterialIfNeeded");
 
 		private (int meshIndex, int colorIndex)[] _indexToColorIndex;
 
@@ -49,98 +53,107 @@ namespace GridCellTemperature.Core
 
 		public void TemperatureCellBoolDrawer_CellBoolDrawerUpdate()
 		{
-			if (_isDirtyTemperatureValues)
+			if (!_isDirtyTemperatureValues || _indexToColorIndex == null)
 			{
-				_isDirtyTemperatureValues = false;
-				if ((bool)_dirtyField.GetValue(this) == false)
+				return;
+			}
+
+			if ((bool)DirtyField.GetValue(this))
+			{
+				return;
+			}
+
+			_isDirtyTemperatureValues = false;
+
+			var meshes = (List<Mesh>)MeshesField.GetValue(this);
+			var extraColorGetter = (Func<int, Color>)ExtraColorGetterField.GetValue(this);
+			var meshColors = new Color[meshes.Count][];
+			for (var i = 0; i < meshes.Count; i++)
+			{
+				meshColors[i] = meshes[i].colors;
+			}
+
+			for (var i = 0; i < _indexToColorIndex.Length; i++)
+			{
+				var (meshIndex, colorIndex) = _indexToColorIndex[i];
+				if (meshIndex < 0)
 				{
-					var meshes = (List<Mesh>)_meshesField.GetValue(this);
-					var colors = new Color[meshes.Count][];
-					for (var i = 0; i < meshes.Count; i++)
-					{
-						colors[i] = meshes[i].colors;
-					}
-					var extraColorGetter = (Func<int, Color>)_extraColorGetterField.GetValue(this);
-					for (var i = 0; i < _indexToColorIndex.Length; i++)
-					{
-						var (meshIndex, colorIndex) = _indexToColorIndex[i];
-						if (meshIndex < 0)
-						{
-							continue;
-						}
-
-						Color color = extraColorGetter(i);
-
-						var list = colors[meshIndex];
-						for (var k = 0; k < 4; k++)
-						{
-							list[colorIndex + k] = color;
-						}
-					}
-
-					for (var i = 0; i < meshes.Count; i++)
-					{
-						meshes[i].SetColors(colors[i]);
-					}
+					continue;
 				}
+
+				var color = extraColorGetter(i);
+				var list = meshColors[meshIndex];
+				for (var k = 0; k < 4; k++)
+				{
+					list[colorIndex + k] = color;
+				}
+			}
+
+			for (var i = 0; i < meshes.Count; i++)
+			{
+				meshes[i].SetColors(meshColors[i]);
 			}
 		}
 
 		public void TemperatureCellBoolDrawer_RegenerateMesh()
 		{
-			var mapSizeX = (int)_mapSizeXField.GetValue(this);
-			var mapSizeZ = (int)_mapSizeZField.GetValue(this);
+			var mapSizeX = (int)MapSizeXField.GetValue(this);
+			var mapSizeZ = (int)MapSizeZField.GetValue(this);
 
-			if (_indexToColorIndex == null)
+			if (_indexToColorIndex == null || _indexToColorIndex.Length != mapSizeX * mapSizeZ)
 			{
 				_indexToColorIndex = new (int meshIndex, int colorIndex)[mapSizeX * mapSizeZ];
 			}
 
-			var meshes = (List<Mesh>)_meshesField.GetValue(this);
+			var meshes = (List<Mesh>)MeshesField.GetValue(this);
+			var verts = (List<Vector3>)VertsField.GetValue(null);
+			var colors = (List<Color>)ColorsField.GetValue(null);
+			var tris = (List<int>)TrisField.GetValue(null);
+
+			verts.Clear();
+			tris.Clear();
+			colors.Clear();
 
 			for (int i = 0; i < meshes.Count; i++)
 			{
 				meshes[i].Clear();
 			}
 
-			int num = 0;
-			int num2 = 0;
-			if (meshes.Count < num + 1)
+			int meshIndex = 0;
+			int cellsInMesh = 0;
+			if (meshes.Count < meshIndex + 1)
 			{
-				Mesh mesh = new Mesh();
-				mesh.name = "CellBoolDrawer";
+				var mesh = new Mesh { name = "CellBoolDrawer" };
 				meshes.Add(mesh);
 			}
 
-			var cellBoolGetter = (Func<int, bool>)_cellBoolGetterField.GetValue(this);
-			var extraColorGetter = (Func<int, Color>)_extraColorGetterField.GetValue(this);
-			var verts = (List<Vector3>)_vertsField.GetValue(this);
-			var colors = (List<Color>)_colorsField.GetValue(this);
-			var tris = (List<int>)_trisField.GetValue(this);
+			var cellBoolGetter = (Func<int, bool>)CellBoolGetterField.GetValue(this);
+			var extraColorGetter = (Func<int, Color>)ExtraColorGetterField.GetValue(this);
 
-			Mesh mesh2 = meshes[num];
-			CellRect cellRect = new CellRect(0, 0, mapSizeX, mapSizeZ);
+			Mesh currentMesh = meshes[meshIndex];
+			var cellRect = new CellRect(0, 0, mapSizeX, mapSizeZ);
 			float y = AltitudeLayer.MapDataOverlay.AltitudeFor();
 			bool careAboutVertexColors = false;
-			for (int j = cellRect.minX; j <= cellRect.maxX; j++)
+
+			for (int x = cellRect.minX; x <= cellRect.maxX; x++)
 			{
-				for (int k = cellRect.minZ; k <= cellRect.maxZ; k++)
+				for (int z = cellRect.minZ; z <= cellRect.maxZ; z++)
 				{
-					int arg = CellIndicesUtility.CellToIndex(j, k, mapSizeX);
-					if (!cellBoolGetter(arg))
+					int index = CellIndicesUtility.CellToIndex(x, z, mapSizeX);
+					if (!cellBoolGetter(index))
 					{
-						_indexToColorIndex[arg] = (-1, -1);
+						_indexToColorIndex[index] = (-1, -1);
 						continue;
 					}
 
-					verts.Add(new Vector3(j, y, k));
-					verts.Add(new Vector3(j, y, k + 1));
-					verts.Add(new Vector3(j + 1, y, k + 1));
-					verts.Add(new Vector3(j + 1, y, k));
+					verts.Add(new Vector3(x, y, z));
+					verts.Add(new Vector3(x, y, z + 1));
+					verts.Add(new Vector3(x + 1, y, z + 1));
+					verts.Add(new Vector3(x + 1, y, z));
 
-					_indexToColorIndex[arg] = (num, colors.Count);
+					_indexToColorIndex[index] = (meshIndex, colors.Count);
 
-					Color color = extraColorGetter(arg);
+					Color color = extraColorGetter(index);
 					colors.Add(color);
 					colors.Add(color);
 					colors.Add(color);
@@ -157,28 +170,28 @@ namespace GridCellTemperature.Core
 					tris.Add(count - 4);
 					tris.Add(count - 2);
 					tris.Add(count - 1);
-					num2++;
-					if (num2 >= 16383)
+					cellsInMesh++;
+
+					if (cellsInMesh >= 16383)
 					{
-						_FinalizeWorkingDataIntoMeshMethod.Invoke(this, new object[] { mesh2 });
-						num++;
-						if (meshes.Count < num + 1)
+						FinalizeWorkingDataIntoMeshMethod.Invoke(this, new object[] { currentMesh });
+						meshIndex++;
+						if (meshes.Count < meshIndex + 1)
 						{
-							Mesh mesh3 = new Mesh();
-							mesh3.name = "CellBoolDrawer";
-							meshes.Add(mesh3);
+							meshes.Add(new Mesh { name = "CellBoolDrawer" });
 						}
 
-						mesh2 = meshes[num];
-						num2 = 0;
+						currentMesh = meshes[meshIndex];
+						cellsInMesh = 0;
 					}
 				}
 			}
 
-			_FinalizeWorkingDataIntoMeshMethod.Invoke(this, new object[] { mesh2 });
-			_CreateMaterialIfNeededMeshMethod.Invoke(this, new object[] { careAboutVertexColors });
+			FinalizeWorkingDataIntoMeshMethod.Invoke(this, new object[] { currentMesh });
+			CreateMaterialIfNeededMethod.Invoke(this, new object[] { careAboutVertexColors });
 
-			_dirtyField.SetValue(this, false);
+			DirtyField.SetValue(this, false);
+			_isDirtyTemperatureValues = false;
 		}
 	}
 }

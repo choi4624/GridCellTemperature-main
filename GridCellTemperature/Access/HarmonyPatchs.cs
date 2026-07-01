@@ -124,8 +124,13 @@ namespace GridCellTemperature.Access
 	{
 		public static bool Prefix(MapTemperature __instance)
 		{
-			// 타일 기반온도라 필요없는 함수
-			// 쓸데없는 로직이 돌지 않게 하기 위해서 기존 로직 빼버린다
+			// Room equalize is handled by the grid simulation.
+			// Vanilla SetDirty triggers RegenerateMesh (full per-cell color rebuild).
+			if (Find.TickManager.TicksGame % 60 == 0)
+			{
+				__instance.Drawer.SetDirty();
+			}
+
 			return false;
 		}
 	}
@@ -135,8 +140,11 @@ namespace GridCellTemperature.Access
 	{
 		public static bool Prefix(MapTemperature __instance, Thing thing)
 		{
-			// 타일 기반온도라 필요없는 함수
-			// 쓸데없는 로직이 돌지 않게 하기 위해서 기존 로직 빼버린다
+			if (thing.def.AffectsRegions)
+			{
+				__instance.Drawer.SetDirty();
+			}
+
 			return false;
 		}
 	}
@@ -312,8 +320,8 @@ namespace GridCellTemperature.Access
 				var exhaustMultiplier = ext?.heatingPerSecond > 0f ? ext.heatingPerSecond / coolPerSecond : 1.25f;
 				var energy = coolPerSecond * 4.1666665f;
 				var grid = TemperatureGrid.GetTemperatureGrid(map);
-				grid.PushHeat(intVec, energy);
-				grid.PushHeat(intVec2, -energy * exhaustMultiplier);
+				grid.PushHeat(intVec, -energy);
+				grid.PushHeat(intVec2, energy * exhaustMultiplier);
 
 				compPowerTrader.PowerOutput = 0f - compPowerTrader.Props.PowerConsumption;
 			}
@@ -347,13 +355,30 @@ namespace GridCellTemperature.Access
 				var ext = __instance.def.GetModExtension<ThermalBuildingExtension>();
 				var room = __instance.Position.GetRoom(map);
 				var cellTemperature = (room == null || room.UsesOutdoorTemperature) ? TemperatureGrid.GetTemperature(map, __instance.Position) : room.Temperature;
-				bool flag = cellTemperature < compTempControl.TargetTemperature;
 
-				float energy = (ext?.heatingPerSecond > 0f
-					? ext.heatingPerSecond
-					: compTempControl.Props.energyPerSecond) * 4.1666665f;
+				float energyPerSecond;
+				if (ext?.role == ThermalBuildingRole.Cooling && ext.coolingPerSecond > 0f)
+				{
+					energyPerSecond = -ext.coolingPerSecond;
+				}
+				else if (ext?.heatingPerSecond > 0f)
+				{
+					energyPerSecond = ext.heatingPerSecond;
+				}
+				else
+				{
+					energyPerSecond = compTempControl.Props.energyPerSecond;
+				}
+
+				// Building_Heater + negative energyPerSecond (e.g. Gravship ColdPump) acts as a cooler.
+				var isCoolerMode = energyPerSecond < 0f;
+				var shouldOperate = isCoolerMode
+					? cellTemperature > compTempControl.TargetTemperature
+					: cellTemperature < compTempControl.TargetTemperature;
+
+				var energy = energyPerSecond * 4.1666665f;
 				CompProperties_Power props = compPowerTrader.Props;
-				if (flag)
+				if (shouldOperate)
 				{
 					TemperatureGrid.PushHeat(map, __instance.Position, energy);
 					compPowerTrader.PowerOutput = 0f - props.PowerConsumption;
@@ -362,7 +387,7 @@ namespace GridCellTemperature.Access
 				{
 					compPowerTrader.PowerOutput = (0f - props.PowerConsumption) * compTempControl.Props.lowPowerConsumptionFactor;
 				}
-				compTempControl.operatingAtHighPower = flag;
+				compTempControl.operatingAtHighPower = shouldOperate;
 			}
 
 			return false;
@@ -431,12 +456,17 @@ namespace GridCellTemperature.Access
 		}
 	}
 
-	[HarmonyPatch(typeof(Building), nameof(Building.TickRare))]
-	public static class Building_TickRare
+	[HarmonyPatch(typeof(ThingWithComps), nameof(ThingWithComps.TickRare))]
+	public static class ThingWithComps_TickRare_ThermalBuilding
 	{
-		public static void Postfix(Building __instance)
+		public static void Postfix(ThingWithComps __instance)
 		{
-			var ext = __instance.def.GetModExtension<ThermalBuildingExtension>();
+			if (__instance is not Building building)
+			{
+				return;
+			}
+
+			var ext = building.def.GetModExtension<ThermalBuildingExtension>();
 			if (ext == null)
 			{
 				return;
@@ -446,7 +476,7 @@ namespace GridCellTemperature.Access
 			    or ThermalBuildingRole.OverWallThermal
 			    or ThermalBuildingRole.VacuumPassable)
 			{
-				ThermalBuildingUtil.UpdateBuilding(__instance);
+				ThermalBuildingUtil.UpdateBuilding(building);
 			}
 		}
 	}
@@ -469,8 +499,8 @@ namespace GridCellTemperature.Access
 		}
 	}
 
-	[HarmonyPatch(typeof(Building_VacBarrier), "Tick")]
-	public static class Building_VacBarrier_Tick
+	[HarmonyPatch(typeof(Building_VacBarrier), "ReceiveCompSignal")]
+	public static class Building_VacBarrier_ReceiveCompSignal
 	{
 		public static void Postfix(Building_VacBarrier __instance)
 		{

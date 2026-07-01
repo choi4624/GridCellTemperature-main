@@ -89,7 +89,7 @@
     <value>
       <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
         <role>Cooling</role>
-        <coolingPerSecond>60</coolingPerSecond>
+        <thermalExchangeCoeff>1</thermalExchangeCoeff>
       </li>
     </value>
   </Operation>

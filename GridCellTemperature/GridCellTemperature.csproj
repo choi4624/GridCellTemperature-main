@@ -1,8 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
-		<AssemblyName>Assembly-CSharp</AssemblyName>
+		<AssemblyName>GridCellTemperature</AssemblyName>
 		<GenerateAssemblyInfo>False</GenerateAssemblyInfo>
 		<TargetFramework>net472</TargetFramework>
+		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 	</PropertyGroup>
 	<PropertyGroup>
 		<LangVersion>12.0</LangVersion>
@@ -15,7 +16,6 @@
 		<OutputType>Library</OutputType>
 		<AppDesignerFolder>Properties</AppDesignerFolder>
 		<RootNamespace>GridCellTemperature</RootNamespace>
-		<AssemblyName>GridCellTemperature</AssemblyName>
 		<TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
 		<FileAlignment>512</FileAlignment>
 		<Deterministic>true</Deterministic>
@@ -24,7 +24,7 @@
 		<DebugSymbols>true</DebugSymbols>
 		<DebugType>pdbonly</DebugType>
 		<Optimize>false</Optimize>
-		<OutputPath>$(MyLibraryPath)\Mods\GridCellTemperature\Assemblies\</OutputPath>
+		<OutputPath>$(ProjectDir)_Mod\Assemblies\</OutputPath>
 		<DefineConstants>DEBUG;TRACE</DefineConstants>
 		<ErrorReport>prompt</ErrorReport>
 		<WarningLevel>4</WarningLevel>
@@ -33,7 +33,7 @@
 	<PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
 		<DebugType>none</DebugType>
 		<Optimize>true</Optimize>
-		<OutputPath>$(MyLibraryPath)\Mods\GridCellTemperature\1.6\Assemblies\</OutputPath>
+		<OutputPath>$(ProjectDir)_Mod\Assemblies\</OutputPath>
 		<DefineConstants>TRACE</DefineConstants>
 		<ErrorReport>prompt</ErrorReport>
 		<WarningLevel>4</WarningLevel>
@@ -57,19 +57,6 @@
 		<ErrorReport>prompt</ErrorReport>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	</PropertyGroup>
-	<Target Name="CopyFolder" AfterTargets="PostBuildEvent">
-		<Copy SourceFiles="@(MyFiles)" DestinationFolder="$(MyLibraryPath)\Mods\GridCellTemperature\%(RecursiveDir)" SkipUnchangedFiles="true" />
-	</Target>
-	<Target Name="OutputMove" AfterTargets="AfterBuild">
-		<ItemGroup>
-			<FilesToCopy Include="$(OutputPath)\**\*" />
-		</ItemGroup>
-		<Copy SourceFiles="@(FilesToCopy)" DestinationFolder="$(OutputPath)..\" SkipUnchangedFiles="true" />
-		<RemoveDir Directories="$(OutputPath)" />
-	</Target>
-	<ItemGroup>
-		<MyFiles Include=".\_Mod\**\*" />
-	</ItemGroup>
 	<ItemGroup>
 		<Reference Include="0Harmony">
 			<HintPath>$(MyLibraryPath)\..\..\workshop\content\294100\2009463077\Current\Assemblies\0Harmony.dll</HintPath>

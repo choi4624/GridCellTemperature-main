@@ -359,6 +359,12 @@ MigrationBackup/
 # Ionide (cross platform F# VS Code tools) working folder
 .ionide/
 
+# RimWorld mod deploy artifacts (source of truth: GridCellTemperature/_Mod/)
+/About/
+/Patches/
+/Languages/
+/Assemblies/
+
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 /Directory.Build.props

@@ -16,7 +16,7 @@
     <value>
       <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
         <role>ThermalBarrier</role>
-        <wallThermalCoeff>0.01</wallThermalCoeff>
+        <thermalExchangeCoeff>0.01</thermalExchangeCoeff>
         <coolingPerSecond>21</coolingPerSecond>
         <heatingPerSecond>26.25</heatingPerSecond>
       </li>
