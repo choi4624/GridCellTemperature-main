@@ -25,6 +25,12 @@ namespace GridCellTemperature.Defs
 
 		/// <summary>Airtight impassable barrier. Uses thermalExchangeCoeff on occupied wall cells.</summary>
 		ThermalBarrier,
+
+		/// <summary>Auto: impassable non-wall structure (machines, large fixtures).</summary>
+		ImpassableBuilding,
+
+		/// <summary>Auto: passable building without a dedicated vent role.</summary>
+		PassableBuilding,
 	}
 
 }

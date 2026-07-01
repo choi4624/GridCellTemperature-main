@@ -13,8 +13,7 @@ namespace GridCellTemperature.Core
 				return;
 			}
 
-			var ext = building.def.GetModExtension<ThermalBuildingExtension>();
-			if (ext == null)
+			if (!ThermalBuildingResolver.TryResolveProfile(building, out var profile))
 			{
 				return;
 			}
@@ -27,30 +26,30 @@ namespace GridCellTemperature.Core
 
 			foreach (var cell in building.OccupiedRect())
 			{
-				ApplyCell(building, ext, grid, cell);
+				ApplyCell(building, profile, grid, cell);
 			}
 		}
 
-		private static void ApplyCell(Building building, ThermalBuildingExtension ext, TemperatureGrid grid, IntVec3 cell)
+		private static void ApplyCell(Building building, ResolvedThermalProfile profile, TemperatureGrid grid, IntVec3 cell)
 		{
-			if (!building.Spawned || !IsRegulatedThermalState(building, ext) || !ext.HasThermalExchangeCoeff)
+			if (!building.Spawned || !IsRegulatedThermalState(building, profile.Role))
 			{
-				ClearThermalCell(grid, cell, ext.role);
+				ClearThermalCell(grid, cell, profile.Role);
 				return;
 			}
 
-			if (ext.role == ThermalBuildingRole.ThermalBarrier)
+			if (profile.UsesWallThermalCoeffs)
 			{
-				grid.SetWallThermalCoeff(cell, ext.thermalExchangeCoeff);
+				grid.SetWallThermalCoeff(cell, profile.ThermalExchangeCoeff);
 				return;
 			}
 
-			grid.SetThermalExchange(cell, ext.thermalExchangeCoeff);
+			grid.SetThermalExchange(cell, profile.ThermalExchangeCoeff);
 		}
 
 		private static void ClearThermalCell(TemperatureGrid grid, IntVec3 cell, ThermalBuildingRole role)
 		{
-			if (role == ThermalBuildingRole.ThermalBarrier)
+			if (role is ThermalBuildingRole.ThermalBarrier or ThermalBuildingRole.ImpassableBuilding)
 			{
 				grid.SetWallThermalCoeff(cell, null);
 				return;
@@ -63,19 +62,21 @@ namespace GridCellTemperature.Core
 		/// Regulated = closed door, active vent, powered vacuum passage, permanent barrier, etc.
 		/// Unregulated cells use global air (pass-through) or wall (block) coefficients.
 		/// </summary>
-		public static bool IsRegulatedThermalState(Building building, ThermalBuildingExtension ext)
+		public static bool IsRegulatedThermalState(Building building, ThermalBuildingRole role)
 		{
 			if (!building.Spawned)
 			{
 				return false;
 			}
 
-			return ext.role switch
+			return role switch
 			{
 				ThermalBuildingRole.Door => building is Building_Door door && !door.Open,
 				ThermalBuildingRole.VacuumPassable => IsVacuumPassableActive(building),
 				ThermalBuildingRole.Ventilation or ThermalBuildingRole.OverWallThermal => IsVentilationActive(building),
-				ThermalBuildingRole.ThermalBarrier => true,
+				ThermalBuildingRole.ThermalBarrier
+					or ThermalBuildingRole.ImpassableBuilding
+					or ThermalBuildingRole.PassableBuilding => true,
 				_ => false,
 			};
 		}
@@ -185,6 +186,20 @@ namespace GridCellTemperature.Core
 			TemperatureGrid.GetTemperatureGrid(building.Map)?.UnregisterThermalSource(building);
 		}
 
+		public static void RefreshAllBuildings(Map map)
+		{
+			if (map == null)
+			{
+				return;
+			}
+
+			foreach (var building in map.listerBuildings.allBuildings)
+			{
+				UpdateBuilding(building);
+				RegisterThermalSource(building);
+			}
+		}
+
 		public static void ApplyThermalSources(TemperatureGrid grid)
 		{
 			const float tickScalar = 4.1666665f;
@@ -219,29 +234,24 @@ namespace GridCellTemperature.Core
 		public static string GetInspectThermalInfo(Building building)
 		{
 			var ext = building.def.GetModExtension<ThermalBuildingExtension>();
-			if (ext == null)
-			{
-				return null;
-			}
-
-			if (ext.role is ThermalBuildingRole.Heating or ThermalBuildingRole.Cooling)
+			if (ext?.role is ThermalBuildingRole.Heating or ThermalBuildingRole.Cooling)
 			{
 				return ext.role == ThermalBuildingRole.Heating
 					? $"{"GridCellTemperature.ThermalHeating".Translate()}: {ext.heatingPerSecond:0.###}/s"
 					: $"{"GridCellTemperature.ThermalCooling".Translate()}: {ext.coolingPerSecond:0.###}/s";
 			}
 
-			if (!ext.HasThermalExchangeCoeff)
+			if (!ThermalBuildingResolver.TryResolveProfile(building, out var profile))
 			{
 				return null;
 			}
 
-			if (IsRegulatedThermalState(building, ext))
+			if (IsRegulatedThermalState(building, profile.Role))
 			{
-				return $"{"GridCellTemperature.ThermalRegulated".Translate()}: {ext.thermalExchangeCoeff:0.###}";
+				return $"{"GridCellTemperature.ThermalRegulated".Translate()}: {profile.ThermalExchangeCoeff:0.###}";
 			}
 
-			return UsesWallFallbackWhenUnregulated(ext.role)
+			return UsesWallFallbackWhenUnregulated(profile.Role)
 				? "GridCellTemperature.ThermalDefaultWall".Translate(Settings.wallDiffusivity.Value.ToString("0.###"))
 				: "GridCellTemperature.ThermalDefaultPass".Translate(Settings.airDiffusivity.Value.ToString("0.###"));
 		}

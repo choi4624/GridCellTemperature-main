@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+
+  <GridCellTemperature.SettingsCategory>Temperature Grid</GridCellTemperature.SettingsCategory>
+  <GridCellTemperature.SettingsReset>Reset to defaults</GridCellTemperature.SettingsReset>
+  <GridCellTemperature.SettingsViewSimTickTime>View simulation tick time</GridCellTemperature.SettingsViewSimTickTime>
+  <GridCellTemperature.SettingsBaseHeatTransfer>Base heat transfer coefficient</GridCellTemperature.SettingsBaseHeatTransfer>
+  <GridCellTemperature.SettingsAirDiffusivity>Air-to-surface heat transfer</GridCellTemperature.SettingsAirDiffusivity>
+  <GridCellTemperature.SettingsWallDiffusivity>Air-to-wall heat transfer</GridCellTemperature.SettingsWallDiffusivity>
+  <GridCellTemperature.SettingsWallMassDiffusivity>Wall-to-wall heat transfer</GridCellTemperature.SettingsWallMassDiffusivity>
+  <GridCellTemperature.SettingsSkyDiffusivity>Outdoor heat exchange</GridCellTemperature.SettingsSkyDiffusivity>
+  <GridCellTemperature.SettingsRoofDiffusivity>Roof heat exchange</GridCellTemperature.SettingsRoofDiffusivity>
+  <GridCellTemperature.SettingsThickRoofDiffusivity>Thick roof heat exchange</GridCellTemperature.SettingsThickRoofDiffusivity>
+  <GridCellTemperature.SettingsRoomDiffusivity>Indoor thermal diffusivity</GridCellTemperature.SettingsRoomDiffusivity>
+
+  <GridCellTemperature.SettingsBuildingDefaultsHeader>Building heat exchange defaults</GridCellTemperature.SettingsBuildingDefaultsHeader>
+  <GridCellTemperature.SettingsDoorExchangeCoeff>Closed door heat exchange</GridCellTemperature.SettingsDoorExchangeCoeff>
+  <GridCellTemperature.SettingsVacuumPassableExchangeCoeff>Vacuum-passable barrier heat exchange</GridCellTemperature.SettingsVacuumPassableExchangeCoeff>
+  <GridCellTemperature.SettingsImpassableBuildingExchangeCoeff>Impassable building heat exchange</GridCellTemperature.SettingsImpassableBuildingExchangeCoeff>
+  <GridCellTemperature.SettingsPassableBuildingExchangeCoeff>Passable building heat exchange</GridCellTemperature.SettingsPassableBuildingExchangeCoeff>
+
+</LanguageData>

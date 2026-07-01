@@ -56,6 +56,7 @@ namespace GridCellTemperature.Access
 			}
 
 			grid.OnFinalizeInit();
+			ThermalBuildingUtil.RefreshAllBuildings(__instance);
 		}
 	}
 
@@ -290,6 +291,16 @@ namespace GridCellTemperature.Access
 	[HarmonyPatch(typeof(Building_Cooler), nameof(Building_Cooler.TickRare))]
 	public static class Building_Cooler_TickRare
 	{
+		/// <summary>
+		/// Replace Stuff wide coolers (e.g. Cooler_Over2W) double the North exhaust offset in vanilla TickRare.
+		/// Our prefix replaces TickRare entirely, so match that behaviour via def.size.
+		/// </summary>
+		private static int GetCoolerExhaustCellDistance(ThingDef def)
+		{
+			var size = def.size;
+			return size.x >= 2 || size.z >= 2 ? 2 : 1;
+		}
+
 		public static bool Prefix(Building_Cooler __instance)
 		{
 			var compPowerTrader = __instance.compPowerTrader;
@@ -297,8 +308,10 @@ namespace GridCellTemperature.Access
 			{
 				return false;
 			}
+
+			var exhaustDistance = GetCoolerExhaustCellDistance(__instance.def);
 			IntVec3 intVec = __instance.Position + IntVec3.South.RotatedBy(__instance.Rotation);
-			IntVec3 intVec2 = __instance.Position + IntVec3.North.RotatedBy(__instance.Rotation);
+			IntVec3 intVec2 = __instance.Position + IntVec3.North.RotatedBy(__instance.Rotation) * exhaustDistance;
 
 			var map = __instance.Map;
 			var flag = false;
@@ -430,11 +443,6 @@ namespace GridCellTemperature.Access
 	{
 		public static void Postfix(Building __instance)
 		{
-			if (__instance.def.GetModExtension<ThermalBuildingExtension>() == null)
-			{
-				return;
-			}
-
 			ThermalBuildingUtil.UpdateBuilding(__instance);
 			ThermalBuildingUtil.RegisterThermalSource(__instance);
 		}
@@ -446,12 +454,6 @@ namespace GridCellTemperature.Access
 		public static void Postfix(Building __instance, DestroyMode mode)
 		{
 			ThermalBuildingUtil.UnregisterThermalSource(__instance);
-
-			if (__instance.def.GetModExtension<ThermalBuildingExtension>() == null)
-			{
-				return;
-			}
-
 			ThermalBuildingUtil.UpdateBuilding(__instance);
 		}
 	}
@@ -466,18 +468,13 @@ namespace GridCellTemperature.Access
 				return;
 			}
 
-			var ext = building.def.GetModExtension<ThermalBuildingExtension>();
-			if (ext == null)
+			if (!ThermalBuildingResolver.TryResolveProfile(building, out var profile)
+			    || !ThermalBuildingResolver.NeedsPeriodicUpdate(profile))
 			{
 				return;
 			}
 
-			if (ext.role is ThermalBuildingRole.Ventilation
-			    or ThermalBuildingRole.OverWallThermal
-			    or ThermalBuildingRole.VacuumPassable)
-			{
-				ThermalBuildingUtil.UpdateBuilding(building);
-			}
+			ThermalBuildingUtil.UpdateBuilding(building);
 		}
 	}
 

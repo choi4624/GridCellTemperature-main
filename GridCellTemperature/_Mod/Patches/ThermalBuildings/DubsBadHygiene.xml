@@ -1,105 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Patch>
 
-  <!-- Heating: radiators -->
-  <Operation Class="PatchOperationAddModExtension" MayRequire="Dubwise.DubsBadHygiene">
-    <xpath>Defs/ThingDef[defName="RadiatorStuffed"]</xpath>
-    <value>
-      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
-        <role>Heating</role>
-        <heatingPerSecond>21</heatingPerSecond>
-      </li>
-    </value>
-  </Operation>
+  <!--
+    DBH heating/cooling (radiators, ceiling fans, split A/C, freezer comp, boilers)
+    runs through pipe comps and PushHeat / room temp — do NOT add Heating/Cooling roles
+  or heatingPerSecond/coolingPerSecond here; that doubles DBH output on the grid.
 
-  <Operation Class="PatchOperationAddModExtension" MayRequire="Dubwise.DubsBadHygiene">
-    <xpath>Defs/ThingDef[defName="RadiatorLarge"]</xpath>
-    <value>
-      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
-        <role>Heating</role>
-        <heatingPerSecond>60</heatingPerSecond>
-      </li>
-    </value>
-  </Operation>
+    Only patch grid-specific wall / exchange behaviour that vanilla DBH does not define.
+  -->
 
-  <Operation Class="PatchOperationAddModExtension" MayRequire="Dubwise.DubsBadHygiene">
-    <xpath>Defs/ThingDef[defName="RadiatorTowelRail"]</xpath>
-    <value>
-      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
-        <role>Heating</role>
-        <heatingPerSecond>21</heatingPerSecond>
-      </li>
-    </value>
-  </Operation>
-
-  <!-- Cooling: ceiling fans -->
-  <Operation Class="PatchOperationAddModExtension" MayRequire="Dubwise.DubsBadHygiene">
-    <xpath>Defs/ThingDef[defName="CeilingFan"]</xpath>
-    <value>
-      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
-        <role>Cooling</role>
-        <coolingPerSecond>14</coolingPerSecond>
-      </li>
-    </value>
-  </Operation>
-
-  <Operation Class="PatchOperationAddModExtension" MayRequire="Dubwise.DubsBadHygiene">
-    <xpath>Defs/ThingDef[defName="CeilingFanS"]</xpath>
-    <value>
-      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
-        <role>Cooling</role>
-        <coolingPerSecond>10</coolingPerSecond>
-      </li>
-    </value>
-  </Operation>
-
-  <Operation Class="PatchOperationAddModExtension" MayRequire="Dubwise.DubsBadHygiene">
-    <xpath>Defs/ThingDef[defName="CeilingFanDarklight"]</xpath>
-    <value>
-      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
-        <role>Cooling</role>
-        <coolingPerSecond>14</coolingPerSecond>
-      </li>
-    </value>
-  </Operation>
-
-  <Operation Class="PatchOperationAddModExtension" MayRequire="Dubwise.DubsBadHygiene">
-    <xpath>Defs/ThingDef[defName="CeilingFanSDarklight"]</xpath>
-    <value>
-      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
-        <role>Cooling</role>
-        <coolingPerSecond>10</coolingPerSecond>
-      </li>
-    </value>
-  </Operation>
-
-  <!-- Cooling: split A/C and freezer -->
-  <Operation Class="PatchOperationAddModExtension" MayRequire="Dubwise.DubsBadHygiene">
-    <xpath>Defs/ThingDef[defName="AirconIndoorUnit"]</xpath>
-    <value>
-      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
-        <role>Cooling</role>
-        <coolingPerSecond>21</coolingPerSecond>
-      </li>
-    </value>
-  </Operation>
-
+  <!-- Walk-in freezer wall: impassable edifice; allow heat transfer through the unit tile. -->
   <Operation Class="PatchOperationAddModExtension" MayRequire="Dubwise.DubsBadHygiene">
     <xpath>Defs/ThingDef[defName="FreezerUnit"]</xpath>
     <value>
       <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
-        <role>Cooling</role>
+        <role>ThermalBarrier</role>
         <thermalExchangeCoeff>1</thermalExchangeCoeff>
-      </li>
-    </value>
-  </Operation>
-
-  <!-- Log boiler: heat via CompHeatPusher; coeff listed for reference / external XML editors -->
-  <Operation Class="PatchOperationAddModExtension" MayRequire="Dubwise.DubsBadHygiene">
-    <xpath>Defs/ThingDef[defName="LogBoiler"]</xpath>
-    <value>
-      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
-        <heatingPerSecond>21</heatingPerSecond>
       </li>
     </value>
   </Operation>

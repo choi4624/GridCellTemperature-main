@@ -13,6 +13,8 @@ namespace GridCellTemperature
 		public const string Version = "1.0";
 		public static Mod Instance;
 
+		private static Vector2 _settingsScrollPosition;
+
 		public Mod(ModContentPack content)
 		  : base(content)
 		{
@@ -34,30 +36,64 @@ namespace GridCellTemperature
 
 		public override void DoSettingsWindowContents(Rect inRect)
 		{
-			Listing_Settings listingSettings = new Listing_Settings();
-			listingSettings.Begin(inRect);
+			var listingSettings = new Listing_Settings();
+			var viewRect = new Rect(0f, 0f, inRect.width - 24f, 99999f);
+			listingSettings.BeginScrollView(inRect, ref _settingsScrollPosition, ref viewRect);
 
-			if (listingSettings.ButtonText("Reset", null, 1f))
+			if (listingSettings.ButtonText("GridCellTemperature.SettingsReset".Translate(), null, 1f))
 			{
 				Settings.Reset();
 			}
 
-			listingSettings.CheckboxLabeled("View SimTick Time", ref Settings.viewSimTickTime.Value);
+			listingSettings.Gap(6f);
 
-			listingSettings.SliderLabeled("Base Heat Transfer Coefficient", ref Settings.baseHeatTransferCoefficient.Value, 1, 4, 1);
-			listingSettings.SliderLabeled("Air-to-Surface Heat Transfer Coefficient", ref Settings.airDiffusivity.Value, 0f, 1f, 0.001f);
-			listingSettings.SliderLabeled("Air-to-Wall Heat Transfer Coefficient", ref Settings.wallDiffusivity.Value, 0f, 1f, 0.001f);
-			listingSettings.SliderLabeled("Wall-to-Wall Heat Transfer Coefficient", ref Settings.wallMassDiffusivity.Value, 0f, 1f, 0.001f);
-			listingSettings.SliderLabeled("Outdoor Heat Exchange", ref Settings.skyDiffusivity.Value, 0f, 1f, 0.001f);
-			listingSettings.SliderLabeled("Roof Heat Exchange", ref Settings.roofDiffusivity.Value, 0f, 1f, 0.001f);
-			listingSettings.SliderLabeled("ThickRoof Heat Exchange", ref Settings.thickRoofDiffusivity.Value, 0f, 1f, 0.001f);
-			listingSettings.SliderLabeled("Indoor Thermal Diffusivity", ref Settings.roomDiffusivity.Value, 0f, 1f, 0.001f);
+			listingSettings.CheckboxLabeled(
+				"GridCellTemperature.SettingsViewSimTickTime".Translate(),
+				ref Settings.viewSimTickTime.Value);
 
-			listingSettings.End();
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsBaseHeatTransfer".Translate(),
+				ref Settings.baseHeatTransferCoefficient.Value, 1, 4, 1);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsAirDiffusivity".Translate(),
+				ref Settings.airDiffusivity.Value, 0f, 1f, 0.001f);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsWallDiffusivity".Translate(),
+				ref Settings.wallDiffusivity.Value, 0f, 1f, 0.001f);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsWallMassDiffusivity".Translate(),
+				ref Settings.wallMassDiffusivity.Value, 0f, 1f, 0.001f);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsSkyDiffusivity".Translate(),
+				ref Settings.skyDiffusivity.Value, 0f, 1f, 0.001f);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsRoofDiffusivity".Translate(),
+				ref Settings.roofDiffusivity.Value, 0f, 1f, 0.001f);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsThickRoofDiffusivity".Translate(),
+				ref Settings.thickRoofDiffusivity.Value, 0f, 1f, 0.001f);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsRoomDiffusivity".Translate(),
+				ref Settings.roomDiffusivity.Value, 0f, 1f, 0.001f);
 
-			base.DoSettingsWindowContents(inRect);
+			listingSettings.Gap(6f);
+			listingSettings.Label("GridCellTemperature.SettingsBuildingDefaultsHeader".Translate());
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsDoorExchangeCoeff".Translate(),
+				ref Settings.doorExchangeCoeff.Value, 0f, 1f, 0.001f);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsVacuumPassableExchangeCoeff".Translate(),
+				ref Settings.vacuumPassableExchangeCoeff.Value, 0f, 1f, 0.001f);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsImpassableBuildingExchangeCoeff".Translate(),
+				ref Settings.impassableBuildingExchangeCoeff.Value, 0f, 2f, 0.001f);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsPassableBuildingExchangeCoeff".Translate(),
+				ref Settings.passableBuildingExchangeCoeff.Value, 0f, 1f, 0.001f);
+
+			listingSettings.EndScrollView(ref viewRect);
 		}
 
-		public override string SettingsCategory() => "Temperature Grid";
+		public override string SettingsCategory() => "GridCellTemperature.SettingsCategory".Translate();
 	}
 }

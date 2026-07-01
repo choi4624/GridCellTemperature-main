@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+
+  <GridCellTemperature.SettingsCategory>온도 그리드</GridCellTemperature.SettingsCategory>
+  <GridCellTemperature.SettingsReset>기본값으로 초기화</GridCellTemperature.SettingsReset>
+  <GridCellTemperature.SettingsViewSimTickTime>시뮬레이션 틱 시간 표시</GridCellTemperature.SettingsViewSimTickTime>
+  <GridCellTemperature.SettingsBaseHeatTransfer>기본 열전달 계수</GridCellTemperature.SettingsBaseHeatTransfer>
+  <GridCellTemperature.SettingsAirDiffusivity>공기-지면 열전달</GridCellTemperature.SettingsAirDiffusivity>
+  <GridCellTemperature.SettingsWallDiffusivity>공기-벽 열전달</GridCellTemperature.SettingsWallDiffusivity>
+  <GridCellTemperature.SettingsWallMassDiffusivity>벽-벽 열전달</GridCellTemperature.SettingsWallMassDiffusivity>
+  <GridCellTemperature.SettingsSkyDiffusivity>실외 열교환</GridCellTemperature.SettingsSkyDiffusivity>
+  <GridCellTemperature.SettingsRoofDiffusivity>지붕 열교환</GridCellTemperature.SettingsRoofDiffusivity>
+  <GridCellTemperature.SettingsThickRoofDiffusivity>두꺼운 지붕 열교환</GridCellTemperature.SettingsThickRoofDiffusivity>
+  <GridCellTemperature.SettingsRoomDiffusivity>실내 열확산</GridCellTemperature.SettingsRoomDiffusivity>
+
+  <GridCellTemperature.SettingsBuildingDefaultsHeader>건물 열교환 기본값</GridCellTemperature.SettingsBuildingDefaultsHeader>
+  <GridCellTemperature.SettingsDoorExchangeCoeff>닫힌 문 열교환</GridCellTemperature.SettingsDoorExchangeCoeff>
+  <GridCellTemperature.SettingsVacuumPassableExchangeCoeff>진공 통과 장벽 열교환</GridCellTemperature.SettingsVacuumPassableExchangeCoeff>
+  <GridCellTemperature.SettingsImpassableBuildingExchangeCoeff>통과 불가 건물 열교환</GridCellTemperature.SettingsImpassableBuildingExchangeCoeff>
+  <GridCellTemperature.SettingsPassableBuildingExchangeCoeff>통과 가능 건물 열교환</GridCellTemperature.SettingsPassableBuildingExchangeCoeff>
+
+</LanguageData>

@@ -26,7 +26,9 @@ namespace GridCellTemperature.Defs
 				or ThermalBuildingRole.VacuumPassable
 				or ThermalBuildingRole.Ventilation
 				or ThermalBuildingRole.OverWallThermal
-				or ThermalBuildingRole.ThermalBarrier;
+				or ThermalBuildingRole.ThermalBarrier
+				or ThermalBuildingRole.ImpassableBuilding
+				or ThermalBuildingRole.PassableBuilding;
 	}
 
 }
