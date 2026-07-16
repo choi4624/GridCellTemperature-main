@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 using Verse;
@@ -10,6 +11,10 @@ namespace GridCellTemperature.Core
 	public class TemperatureGrid : IExposable
 	{
 		public static readonly Dictionary<int, TemperatureGrid> temperatureGrids = [];
+
+		internal static int MainThreadId = -1;
+
+		private readonly object _roomTempLock = new();
 
 		/// <summary>
 		/// Calibrated so conductance 1.0 (air-like) matches the old 4-neighbor 0.2 step.
@@ -77,6 +82,10 @@ namespace GridCellTemperature.Core
 		
 		private readonly Queue<(int roomId, float temperature)> _roomTemperaturesWaitQueue = [];
 
+		private readonly Dictionary<int, float> _roomTempReadCache = [];
+
+		private int _roomTempReadCacheTick = -1;
+
 		private const float MaxTemperature = 1000f;
 		private const float MinTemperature = -273.15f;
 
@@ -133,6 +142,11 @@ namespace GridCellTemperature.Core
 		}
 		public TemperatureGrid(Map map)
 		{
+			if (MainThreadId < 0)
+			{
+				MainThreadId = Thread.CurrentThread.ManagedThreadId;
+			}
+
 			this._map = map;
 			var num = map.cellIndices.NumGridCells;
 			_temperatures1 = new float[num];
@@ -345,11 +359,60 @@ namespace GridCellTemperature.Core
 		}
 		public float GetRoomAverageTemperature(int roomId)
 		{
+			var onMainThread = Thread.CurrentThread.ManagedThreadId == MainThreadId;
+
+			lock (_roomTempLock)
+			{
+				if (onMainThread)
+				{
+					EnsureRoomTempReadCacheTickUnsafe();
+
+					if (_roomTempReadCache.TryGetValue(roomId, out var cached))
+					{
+						return cached;
+					}
+				}
+
+				var temperature = ReadRoomAverageTemperatureUncached(roomId);
+
+				if (onMainThread)
+				{
+					_roomTempReadCache[roomId] = temperature;
+				}
+
+				return temperature;
+			}
+		}
+
+		private float ReadRoomAverageTemperatureUncached(int roomId)
+		{
 			if (_roomTemperatures.TryGetValue(roomId, out var item))
 			{
 				return item.Temperature;
 			}
+
 			return EffectiveOutdoorTemperature;
+		}
+
+		public void InvalidateRoomTemperatureReadCache()
+		{
+			lock (_roomTempLock)
+			{
+				_roomTempReadCache.Clear();
+				_roomTempReadCacheTick = -1;
+			}
+		}
+
+		private void EnsureRoomTempReadCacheTickUnsafe()
+		{
+			var tick = Find.TickManager.TicksGame;
+			if (tick == _roomTempReadCacheTick)
+			{
+				return;
+			}
+
+			_roomTempReadCache.Clear();
+			_roomTempReadCacheTick = tick;
 		}
 
 		public void SetRoomAverageTemperature(int roomId, float temperature)
@@ -359,18 +422,23 @@ namespace GridCellTemperature.Core
 				_roomTemperaturesWaitQueue.Enqueue((roomId, temperature));
 				return;
 			}
-			
-			if (_roomTemperatures.TryGetValue(roomId, out var item))
-			{
-				// 초기화 상황이 아니면 세팅된 온도의 차이만큼 방 전체온도를 낮춘다
-				var d = temperature - item.Temperature;
-				item.TemperatureOffset += d;
-				return;
-			}
 
-			item = new RoomTemperature();
-			_roomTemperatures.Add(roomId, item);
-			item.Temperature = temperature;
+			lock (_roomTempLock)
+			{
+				_roomTempReadCache.Remove(roomId);
+
+				if (_roomTemperatures.TryGetValue(roomId, out var item))
+				{
+					// 초기화 상황이 아니면 세팅된 온도의 차이만큼 방 전체온도를 낮춘다
+					var d = temperature - item.Temperature;
+					item.TemperatureOffset += d;
+					return;
+				}
+
+				item = new RoomTemperature();
+				_roomTemperatures.Add(roomId, item);
+				item.Temperature = temperature;
+			}
 		}
 
 		public static void PushHeat(Map map, IntVec3 cell, float energy)
@@ -886,6 +954,8 @@ namespace GridCellTemperature.Core
 
 			AbsorbOutdoorCellHeat(ventLeakedHeat);
 			_dataLock = false;
+
+			InvalidateRoomTemperatureReadCache();
 
 			var temperatureDrawer = _map.mapTemperature.Drawer as TemperatureCellBoolDrawer;
 			if (temperatureDrawer != null)

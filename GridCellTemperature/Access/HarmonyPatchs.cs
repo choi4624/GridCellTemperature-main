@@ -1,4 +1,4 @@
-﻿using GridCellTemperature.Core;
+using GridCellTemperature.Core;
 using GridCellTemperature.Defs;
 using HarmonyLib;
 using RimWorld;
@@ -17,6 +17,37 @@ namespace GridCellTemperature.Access
 		public static bool Prefix(IntVec3 c, Map map, out float tempResult, ref bool __result)
 		{
 			tempResult = TemperatureGrid.GetTemperature(map, c);
+			__result = true;
+			return false;
+		}
+	}
+
+	[HarmonyPatch(typeof(GenTemperature), nameof(GenTemperature.TryGetDirectAirTemperatureForCell))]
+	public static class GenTemperature_TryGetDirectAirTemperatureForCell
+	{
+		public static bool Prefix(IntVec3 c, Map map, out float temperature, ref bool __result)
+		{
+			if (!c.InBounds(map))
+			{
+				temperature = 21f;
+				__result = false;
+				return false;
+			}
+
+			if (c.GetRoom(map) == null)
+			{
+				temperature = 21f;
+				__result = false;
+				return false;
+			}
+
+			if (TemperatureGrid.GetTemperatureGrid(map) == null)
+			{
+				temperature = 21f;
+				return true;
+			}
+
+			temperature = TemperatureGrid.GetTemperature(map, c);
 			__result = true;
 			return false;
 		}
@@ -214,12 +245,8 @@ namespace GridCellTemperature.Access
 		public static bool Prefix(MapTemperature __instance)
 		{
 			// Room equalize is handled by the grid simulation.
-			// Vanilla SetDirty triggers RegenerateMesh (full per-cell color rebuild).
-			if (Find.TickManager.TicksGame % 60 == 0)
-			{
-				__instance.Drawer.SetDirty();
-			}
-
+			// Overlay colors refresh via MarkTemperatureAsDirty after simulation.
+			// SetDirty (full mesh rebuild) is only needed for topology changes — see Notify_ThingSpawned.
 			return false;
 		}
 	}
@@ -253,93 +280,6 @@ namespace GridCellTemperature.Access
 				drawerIntField.SetValue(__instance, drawerInt);
 			}
 			__result = drawerInt;
-			return false;
-		}
-	}
-
-	[HarmonyPatch(typeof(SteadyEnvironmentEffects), "DoCellSteadyEffects")]
-	public static class SteadyEnvironmentEffects_DoCellSteadyEffects
-	{
-		private static readonly FieldInfo mapFieldInfo = AccessTools.Field(typeof(SteadyEnvironmentEffects), "map");
-		private static readonly FieldInfo snowRateFieldInfo = AccessTools.Field(typeof(SteadyEnvironmentEffects), "snowRate");
-		private static readonly FieldInfo rainRateFieldInfo = AccessTools.Field(typeof(SteadyEnvironmentEffects), "rainRate");
-		private static readonly FieldInfo AutoIgnitionTemperatureRangeFieldInfo = AccessTools.Field(typeof(SteadyEnvironmentEffects), "AutoIgnitionTemperatureRange");
-
-		private static readonly MethodInfo tryDoDeteriorateMethodInfo = AccessTools.Method(typeof(SteadyEnvironmentEffects), "TryDoDeteriorate");
-		private static readonly MethodInfo meltAmountAtMethodInfo = AccessTools.Method(typeof(SteadyEnvironmentEffects), "MeltAmountAt");
-
-		private static readonly object[] cacheParams = new object[1];
-
-		public static bool Prefix(SteadyEnvironmentEffects __instance, IntVec3 c)
-		{
-			var map = (Map)mapFieldInfo.GetValue(__instance);
-
-			Room room = c.GetRoom(map);
-			bool flag = map.roofGrid.Roofed(c);
-			bool flag2 = room?.UsesOutdoorTemperature ?? false;
-
-			var temperature = GenTemperature.GetTemperatureForCell(c, map);
-
-			if (temperature > 0f)
-			{
-				cacheParams[0] = temperature;
-				var meltAmount = (float)meltAmountAtMethodInfo.Invoke(__instance, cacheParams);
-				map.snowGrid.AddDepth(c, 0f - meltAmount);
-			}
-
-			if (room == null || flag2)
-			{
-				var snowRate = (float)snowRateFieldInfo.GetValue(__instance);
-				if (!flag && snowRate > 0.001f)
-				{
-					__instance.AddFallenSnowAt(c, 0.046f * map.weatherManager.SnowRate);
-				}
-			}
-			if (room != null)
-			{
-				TerrainDef terrain = c.GetTerrain(map);
-				List<Thing> thingList = c.GetThingList(map);
-				for (int num = thingList.Count - 1; num >= 0; num--)
-				{
-					Thing thing = thingList[num];
-					if (thing is Filth filth)
-					{
-						var rainRate = (float)rainRateFieldInfo.GetValue(__instance);
-						if (!flag && thing.def.filth.rainWashes && Rand.Chance(rainRate))
-						{
-							filth.ThinFilth();
-						}
-						if (filth.DisappearAfterTicks != 0 && filth.TicksSinceThickened > filth.DisappearAfterTicks && !filth.Destroyed)
-						{
-							filth.Destroy();
-						}
-					}
-					else
-					{
-						tryDoDeteriorateMethodInfo.Invoke(__instance, new object[] { thing, flag, flag2, terrain });
-					}
-				}
-			}
-
-			if (temperature > 0f)
-			{
-				var AutoIgnitionTemperatureRange = (FloatRange)AutoIgnitionTemperatureRangeFieldInfo.GetValue(__instance);
-				if (temperature > AutoIgnitionTemperatureRange.min)
-				{
-					float value = Rand.Value;
-					if (value < AutoIgnitionTemperatureRange.InverseLerpThroughRange(temperature) * 0.7f && Rand.Chance(FireUtility.ChanceToStartFireIn(c, map)))
-					{
-						FireUtility.TryStartFireIn(c, map, 0.1f, null);
-					}
-					if (value < 0.33f)
-					{
-						FleckMaker.ThrowHeatGlow(c, map, 2.3f);
-					}
-				}
-			}
-			map.gameConditionManager.DoSteadyEffects(c, map);
-			GasUtility.DoSteadyEffects(c, map);
-
 			return false;
 		}
 	}
@@ -500,7 +440,7 @@ namespace GridCellTemperature.Access
 	{
 		public static void Postfix(TemperatureVacuumCache __instance, Room r, ref float temperature, ref float vacuum, ref bool __result)
 		{
-			temperature = r.Temperature;
+			temperature = TemperatureGrid.GetRoomAverageTemperature(r.Map, r.ID);
 		}
 	}
 

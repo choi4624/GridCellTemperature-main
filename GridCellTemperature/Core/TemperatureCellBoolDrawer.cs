@@ -1,4 +1,5 @@
-﻿using HarmonyLib;
+using HarmonyLib;
+using RimWorld;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -54,6 +55,13 @@ namespace GridCellTemperature.Core
 		public void TemperatureCellBoolDrawer_CellBoolDrawerUpdate()
 		{
 			if (!_isDirtyTemperatureValues || _indexToColorIndex == null)
+			{
+				return;
+			}
+
+			// TemperatureUpdate calls this every frame; skip mesh work when overlay is hidden.
+			// Keep _isDirtyTemperatureValues so colors refresh on the first visible frame.
+			if (!Find.PlaySettings.showTemperatureOverlay || Find.ScreenshotModeHandler.Active)
 			{
 				return;
 			}

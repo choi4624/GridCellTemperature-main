@@ -1,5 +1,4 @@
 using System.Text;
-using Verse;
 
 namespace SimulationLogicTest;
 
@@ -205,7 +204,7 @@ public class SimulationLogic(bool[]? grid, (int x, int y) size, int baseHeatTran
             return null;
         }
 
-        return CellIndicesUtility.CellToIndex(x, y, size.x);
+        return y * size.x + x;
     }
 
     public override string ToString()
