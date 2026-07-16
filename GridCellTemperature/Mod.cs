@@ -21,6 +21,7 @@ namespace GridCellTemperature
 		  : base(content)
 		{
 			Mod.Instance = this;
+			Settings.LoadDefaultsFromXml(content);
 			GetSettings<Settings>();
 			var harmony = new Harmony("GridCellTemperature");
 			harmony.PatchAll();

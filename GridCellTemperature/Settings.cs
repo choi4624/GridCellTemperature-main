@@ -1,6 +1,7 @@
 ﻿using HarmonyLib;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Verse;
 
@@ -8,19 +9,24 @@ namespace GridCellTemperature
 {
 	public class Settings : ModSettings
 	{
-		private const int SettingsVersion = 9;
+		/// <summary>
+		/// Written on save for diagnostics only. Version differences never wipe AppData;
+		/// missing keys use XML defaults, and players reset manually via the settings button.
+		/// </summary>
+		private const int SettingsVersion = 10;
 
 		public const float MaxBuildingExchangeCoeff = 5f;
 		public const float MaxDoorExchangeCoeff = 1f;
 
+		// Constructor fallbacks; overwritten by Defs/SettingsDefaults.xml before AppData load.
 		public static readonly Setting<bool> viewSimTickTime = new(nameof(viewSimTickTime), false);
 		public static readonly Setting<int> baseHeatTransferCoefficient = new(nameof(baseHeatTransferCoefficient), 3);
 		public static readonly Setting<float> airDiffusivity = new(nameof(airDiffusivity), 1f);
-		public static readonly Setting<float> wallDiffusivity = new(nameof(wallDiffusivity), 0.01f);
-		public static readonly Setting<float> wallMassDiffusivity = new(nameof(wallMassDiffusivity), 0.01f);
+		public static readonly Setting<float> wallDiffusivity = new(nameof(wallDiffusivity), 0.2f);
+		public static readonly Setting<float> wallMassDiffusivity = new(nameof(wallMassDiffusivity), 0.05f);
 		public static readonly Setting<float> skyDiffusivity = new(nameof(skyDiffusivity), 0.3f);
 		public static readonly Setting<float> roofDiffusivity = new(nameof(roofDiffusivity), 0.025f);
-		public static readonly Setting<float> thickRoofDiffusivity = new(nameof(thickRoofDiffusivity), 0.015f);
+		public static readonly Setting<float> thickRoofDiffusivity = new(nameof(thickRoofDiffusivity), 0.002f);
 		public static readonly Setting<float> roomDiffusivity = new(nameof(roomDiffusivity), 0.5f);
 		public static readonly Setting<float> ventOutdoorMaxDeltaPerTick = new(nameof(ventOutdoorMaxDeltaPerTick), 6f);
 		public static readonly Setting<float> outdoorHeatCapacityPerCell = new(nameof(outdoorHeatCapacityPerCell), 5f);
@@ -45,25 +51,81 @@ namespace GridCellTemperature
 			CollectionExtensions.Do(AllSettings, setting => setting.ToDefault());
 		}
 
-		public override void ExposeData()
+		/// <summary>
+		/// Loads Defs/SettingsDefaults.xml and applies them as Setting defaults (and current values)
+		/// before AppData is scribed on top.
+		/// </summary>
+		public static void LoadDefaultsFromXml(ModContentPack content)
 		{
-			if (Scribe.mode == LoadSaveMode.LoadingVars)
+			if (content == null)
 			{
-				int version = 0;
-				Scribe_Values.Look(ref version, "SettingsVersion");
+				return;
+			}
 
-				if (version != SettingsVersion)
+			var path = Path.Combine(content.RootDir, "Defs", "SettingsDefaults.xml");
+			if (!File.Exists(path))
+			{
+				GridCellTemperature.Mod.Warning($"Settings defaults XML not found at {path}; using built-in fallbacks.");
+				return;
+			}
+
+			try
+			{
+				var data = DirectXmlLoader.ItemFromXmlFile<SettingsDefaultsData>(path, true);
+				if (data == null)
 				{
-					Reset();
-					GridCellTemperature.Mod.Warning("Settings were reset with new update");
+					GridCellTemperature.Mod.Warning($"Failed to parse settings defaults XML at {path}; using built-in fallbacks.");
 					return;
 				}
+
+				ApplyDefaults(data, resetValues: true);
+				GridCellTemperature.Mod.Log($"Loaded settings defaults from {path}");
 			}
-			else
+			catch (Exception e)
 			{
-				int version = SettingsVersion;
-				Scribe_Values.Look(ref version, "SettingsVersion");
+				GridCellTemperature.Mod.Error($"Failed to load settings defaults XML: {e}");
 			}
+		}
+
+		public static void ApplyDefaults(SettingsDefaultsData data, bool resetValues)
+		{
+			Apply(viewSimTickTime, data.viewSimTickTime, resetValues);
+			Apply(baseHeatTransferCoefficient, data.baseHeatTransferCoefficient, resetValues);
+			Apply(airDiffusivity, data.airDiffusivity, resetValues);
+			Apply(wallDiffusivity, data.wallDiffusivity, resetValues);
+			Apply(wallMassDiffusivity, data.wallMassDiffusivity, resetValues);
+			Apply(skyDiffusivity, data.skyDiffusivity, resetValues);
+			Apply(roofDiffusivity, data.roofDiffusivity, resetValues);
+			Apply(thickRoofDiffusivity, data.thickRoofDiffusivity, resetValues);
+			Apply(roomDiffusivity, data.roomDiffusivity, resetValues);
+			Apply(ventOutdoorMaxDeltaPerTick, data.ventOutdoorMaxDeltaPerTick, resetValues);
+			Apply(outdoorHeatCapacityPerCell, data.outdoorHeatCapacityPerCell, resetValues);
+			Apply(outdoorHeatAbsorptionRate, data.outdoorHeatAbsorptionRate, resetValues);
+			Apply(outdoorTemperatureRecoveryRate, data.outdoorTemperatureRecoveryRate, resetValues);
+			Apply(doorExchangeCoeff, data.doorExchangeCoeff, resetValues);
+			Apply(ventExchangeCoeff, data.ventExchangeCoeff, resetValues);
+			Apply(vacuumPassableExchangeCoeff, data.vacuumPassableExchangeCoeff, resetValues);
+			Apply(impassableBuildingExchangeCoeff, data.impassableBuildingExchangeCoeff, resetValues);
+			Apply(passableBuildingExchangeCoeff, data.passableBuildingExchangeCoeff, resetValues);
+		}
+
+		private static void Apply<T>(Setting<T> setting, T value, bool resetValues) where T : struct
+		{
+			setting.SetDefault(value);
+			if (resetValues)
+			{
+				setting.ToDefault();
+			}
+		}
+
+		public override void ExposeData()
+		{
+			// Always write current schema version on save; on load the value is ignored.
+			// Never wipe AppData on version mismatch — keep whatever the player already saved.
+			// Missing keys still fall back to XML defaults via Setting.Scribe().
+			// Players who want a full reset can use the settings menu button.
+			var version = SettingsVersion;
+			Scribe_Values.Look(ref version, "SettingsVersion", 0);
 
 			foreach (Setting setting in Settings.AllSettings)
 			{

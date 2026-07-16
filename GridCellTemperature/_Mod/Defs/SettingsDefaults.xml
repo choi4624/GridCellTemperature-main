@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  GridCellTemperature default settings.
+  - Used when AppData has no saved value for a key (fresh install / missing key).
+  - "Reset to defaults" in the settings menu also restores these values.
+  - Saved player settings in AppData override these.
+  Fallback copies also exist in SettingsDefaultsData.cs if this file fails to load.
+-->
+<SettingsDefaultsData>
+  <viewSimTickTime>false</viewSimTickTime>
+  <baseHeatTransferCoefficient>3</baseHeatTransferCoefficient>
+  <airDiffusivity>1</airDiffusivity>
+  <wallDiffusivity>0.2</wallDiffusivity>
+  <wallMassDiffusivity>0.05</wallMassDiffusivity>
+  <skyDiffusivity>0.3</skyDiffusivity>
+  <roofDiffusivity>0.025</roofDiffusivity>
+  <thickRoofDiffusivity>0.002</thickRoofDiffusivity>
+  <roomDiffusivity>0.5</roomDiffusivity>
+  <ventOutdoorMaxDeltaPerTick>6</ventOutdoorMaxDeltaPerTick>
+  <outdoorHeatCapacityPerCell>5</outdoorHeatCapacityPerCell>
+  <outdoorHeatAbsorptionRate>0.05</outdoorHeatAbsorptionRate>
+  <outdoorTemperatureRecoveryRate>0.01</outdoorTemperatureRecoveryRate>
+  <doorExchangeCoeff>0.25</doorExchangeCoeff>
+  <ventExchangeCoeff>1</ventExchangeCoeff>
+  <vacuumPassableExchangeCoeff>0.5</vacuumPassableExchangeCoeff>
+  <impassableBuildingExchangeCoeff>1</impassableBuildingExchangeCoeff>
+  <passableBuildingExchangeCoeff>0.35</passableBuildingExchangeCoeff>
+</SettingsDefaultsData>
