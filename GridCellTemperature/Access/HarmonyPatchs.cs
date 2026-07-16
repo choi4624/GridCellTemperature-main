@@ -1,4 +1,4 @@
-﻿using GridCellTemperature.Core;
+using GridCellTemperature.Core;
 using GridCellTemperature.Defs;
 using HarmonyLib;
 using RimWorld;
@@ -17,6 +17,37 @@ namespace GridCellTemperature.Access
 		public static bool Prefix(IntVec3 c, Map map, out float tempResult, ref bool __result)
 		{
 			tempResult = TemperatureGrid.GetTemperature(map, c);
+			__result = true;
+			return false;
+		}
+	}
+
+	[HarmonyPatch(typeof(GenTemperature), nameof(GenTemperature.TryGetDirectAirTemperatureForCell))]
+	public static class GenTemperature_TryGetDirectAirTemperatureForCell
+	{
+		public static bool Prefix(IntVec3 c, Map map, out float temperature, ref bool __result)
+		{
+			if (!c.InBounds(map))
+			{
+				temperature = 21f;
+				__result = false;
+				return false;
+			}
+
+			if (c.GetRoom(map) == null)
+			{
+				temperature = 21f;
+				__result = false;
+				return false;
+			}
+
+			if (TemperatureGrid.GetTemperatureGrid(map) == null)
+			{
+				temperature = 21f;
+				return true;
+			}
+
+			temperature = TemperatureGrid.GetTemperature(map, c);
 			__result = true;
 			return false;
 		}
@@ -214,12 +245,8 @@ namespace GridCellTemperature.Access
 		public static bool Prefix(MapTemperature __instance)
 		{
 			// Room equalize is handled by the grid simulation.
-			// Vanilla SetDirty triggers RegenerateMesh (full per-cell color rebuild).
-			if (Find.TickManager.TicksGame % 60 == 0)
-			{
-				__instance.Drawer.SetDirty();
-			}
-
+			// Overlay colors refresh via MarkTemperatureAsDirty after simulation.
+			// SetDirty (full mesh rebuild) is only needed for topology changes — see Notify_ThingSpawned.
 			return false;
 		}
 	}
@@ -413,7 +440,7 @@ namespace GridCellTemperature.Access
 	{
 		public static void Postfix(TemperatureVacuumCache __instance, Room r, ref float temperature, ref float vacuum, ref bool __result)
 		{
-			temperature = r.Temperature;
+			temperature = TemperatureGrid.GetRoomAverageTemperature(r.Map, r.ID);
 		}
 	}
 
