@@ -12,9 +12,14 @@
   <GridCellTemperature.SettingsRoofDiffusivity>지붕 열교환</GridCellTemperature.SettingsRoofDiffusivity>
   <GridCellTemperature.SettingsThickRoofDiffusivity>두꺼운 지붕 열교환</GridCellTemperature.SettingsThickRoofDiffusivity>
   <GridCellTemperature.SettingsRoomDiffusivity>실내 열확산</GridCellTemperature.SettingsRoomDiffusivity>
+  <GridCellTemperature.SettingsVentOutdoorMaxDeltaPerTick>환풍 실내-실외 틱당 최대 변화량</GridCellTemperature.SettingsVentOutdoorMaxDeltaPerTick>
+  <GridCellTemperature.SettingsOutdoorHeatCapacityPerCell>실외 셀당 열용량</GridCellTemperature.SettingsOutdoorHeatCapacityPerCell>
+  <GridCellTemperature.SettingsOutdoorHeatAbsorptionRate>실외 열 흡수율</GridCellTemperature.SettingsOutdoorHeatAbsorptionRate>
+  <GridCellTemperature.SettingsOutdoorTemperatureRecoveryRate>실외 온도 복귀율</GridCellTemperature.SettingsOutdoorTemperatureRecoveryRate>
 
   <GridCellTemperature.SettingsBuildingDefaultsHeader>건물 열교환 기본값</GridCellTemperature.SettingsBuildingDefaultsHeader>
   <GridCellTemperature.SettingsDoorExchangeCoeff>닫힌 문 열교환</GridCellTemperature.SettingsDoorExchangeCoeff>
+  <GridCellTemperature.SettingsVentExchangeCoeff>환풍기 열교환 배율</GridCellTemperature.SettingsVentExchangeCoeff>
   <GridCellTemperature.SettingsVacuumPassableExchangeCoeff>진공 통과 장벽 열교환</GridCellTemperature.SettingsVacuumPassableExchangeCoeff>
   <GridCellTemperature.SettingsImpassableBuildingExchangeCoeff>통과 불가 건물 열교환</GridCellTemperature.SettingsImpassableBuildingExchangeCoeff>
   <GridCellTemperature.SettingsPassableBuildingExchangeCoeff>통과 가능 건물 열교환</GridCellTemperature.SettingsPassableBuildingExchangeCoeff>

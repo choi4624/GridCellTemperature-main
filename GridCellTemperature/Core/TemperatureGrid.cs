@@ -23,6 +23,8 @@ namespace GridCellTemperature.Core
 
 		private readonly bool[] _airCellGrid;
 
+		private readonly bool[] _outdoorCellGrid;
+
 		private readonly float?[] _ventilationGrids;
 
 		private readonly float?[] _wallThermalCoeffs;
@@ -30,6 +32,14 @@ namespace GridCellTemperature.Core
 		private readonly float[] _pushHeatGrid;
 
 		private readonly HashSet<Building> _thermalSourceBuildings = [];
+
+		private readonly HashSet<Building> _ventBuildings = [];
+
+		private readonly List<VentLink> _ventLinks = [];
+
+		private readonly Dictionary<int, int> _roomUnionParent = [];
+
+		private readonly HashSet<int> _outdoorLeakingRoomRoots = [];
 
 		private readonly Queue<(IntVec3 cell, float energy)> _pushHeatWaitQueue = [];
 
@@ -39,12 +49,28 @@ namespace GridCellTemperature.Core
 
 		private bool _dataLock = false;
 
-		private class RoomTemperature
+		private sealed class RoomTemperature
 		{
 			public float Temperature = 0;
 			public float TemperatureOffset = 0f;
 			public readonly List<IntVec3> Cells = [];
 			public bool IsValid = false;
+		}
+
+		private struct VentEndpoint
+		{
+			public IntVec3 Cell;
+			public int RoomId;
+			public bool IsOutdoor;
+			public bool IsValid;
+		}
+
+		private struct VentLink
+		{
+			public Building Building;
+			public VentEndpoint A;
+			public VentEndpoint B;
+			public float Multiplier;
 		}
 
 		private readonly Dictionary<int, RoomTemperature> _roomTemperatures = [];
@@ -62,6 +88,10 @@ namespace GridCellTemperature.Core
 		private string _cachedCellTemperatureString;
 
 		private string _cachedFinalTemperatureString;
+
+		private float _outdoorTemperatureOffset = 0f;
+		private int _indoorCellCount = 0;
+		private int _outdoorCellCount = 0;
 
 		private static bool _isRunningSimulation = false;
 		private static float _tickStart = 0f;
@@ -108,6 +138,7 @@ namespace GridCellTemperature.Core
 			_temperatures1 = new float[num];
 			_temperatures2 = new float[num];
 			_airCellGrid = new bool[num];
+			_outdoorCellGrid = new bool[num];
 			_ventilationGrids = new float?[num];
 			_wallThermalCoeffs = new float?[num];
 			_pushHeatGrid = new float[num];
@@ -127,6 +158,19 @@ namespace GridCellTemperature.Core
 			return null;
 		}
 
+		public float BaseOutdoorTemperature => _map.mapTemperature.OutdoorTemp;
+
+		public float OutdoorTemperatureOffset => _outdoorTemperatureOffset;
+
+		public float EffectiveOutdoorTemperature => BaseOutdoorTemperature + _outdoorTemperatureOffset;
+
+		public float OutdoorThermalMass =>
+			Mathf.Max(1f, _outdoorCellCount * Settings.outdoorHeatCapacityPerCell.Value);
+
+		public int OutdoorCellCount => _outdoorCellCount;
+
+		public int IndoorCellCount => _indoorCellCount;
+
 		public void OnFinalizeInit()
 		{
 			if (!_resetTemperatureFlag)
@@ -137,7 +181,7 @@ namespace GridCellTemperature.Core
 
 			var cellIndices = _map.cellIndices;
 			// 모드가 중간에 추가되었으면 기존 온도로 초기화 시켜준다
-			var outdoorTemperature = _map.mapTemperature.OutdoorTemp;
+			var outdoorTemperature = EffectiveOutdoorTemperature;
 			var temperatures = CurrentTemperatures;
 			for (var i = 0; i < temperatures.Length; i++)
 			{
@@ -248,6 +292,29 @@ namespace GridCellTemperature.Core
 			{
 				__result = _cachedFinalTemperatureString;
 			}
+
+			if (Prefs.DevMode)
+			{
+				__result += "\n" + GetDevOutdoorDebugString(cellTemperature);
+			}
+		}
+
+		private string GetDevOutdoorDebugString(float cellTemperature)
+		{
+			var line1 = "GridCellTemperature.DevOutdoorTemperatureLine1".Translate(
+				BaseOutdoorTemperature.ToStringTemperature("F1"),
+				Mathf.RoundToInt(OutdoorThermalMass).ToString());
+			var line2 = "GridCellTemperature.DevOutdoorTemperatureLine2".Translate(
+				FormatSignedTemperature(OutdoorTemperatureOffset),
+				cellTemperature.ToStringTemperature("F1"),
+				EffectiveOutdoorTemperature.ToStringTemperature("F1"));
+			return line1 + "\n" + line2;
+		}
+
+		private static string FormatSignedTemperature(float celsius)
+		{
+			var text = celsius.ToStringTemperature("F2");
+			return celsius > 0f ? "+" + text : text;
 		}
 
 		public static float GetTemperature(Map map, IntVec3 cell)
@@ -282,7 +349,7 @@ namespace GridCellTemperature.Core
 			{
 				return item.Temperature;
 			}
-			return _map.mapTemperature.OutdoorTemp;
+			return EffectiveOutdoorTemperature;
 		}
 
 		public void SetRoomAverageTemperature(int roomId, float temperature)
@@ -359,6 +426,53 @@ namespace GridCellTemperature.Core
 			}
 		}
 
+		public void RegisterVent(Building building)
+		{
+			if (building != null)
+			{
+				_ventBuildings.Add(building);
+			}
+		}
+
+		public void UnregisterVent(Building building)
+		{
+			if (building != null)
+			{
+				_ventBuildings.Remove(building);
+			}
+		}
+
+		public string GetVentLinkInspectInfo(Building building)
+		{
+			if (building == null)
+			{
+				return null;
+			}
+
+			for (var i = 0; i < _ventLinks.Count; i++)
+			{
+				var link = _ventLinks[i];
+				if (link.Building != building)
+				{
+					continue;
+				}
+
+				if (link.A.IsOutdoor && link.B.IsOutdoor)
+				{
+					return "GridCellTemperature.ThermalVentOutdoorOutdoor".Translate();
+				}
+
+				if (link.A.IsOutdoor || link.B.IsOutdoor)
+				{
+					return "GridCellTemperature.ThermalVentIndoorOutdoor".Translate();
+				}
+
+				return "GridCellTemperature.ThermalVentIndoorMerge".Translate();
+			}
+
+			return null;
+		}
+
 		public static void SetVentilationCell(Map map, IntVec3 c, float? value)
 		{
 			var grid = GetTemperatureGrid(map);
@@ -405,6 +519,8 @@ namespace GridCellTemperature.Core
 				temperatures[_map.cellIndices.CellToIndex(c)] = val / ExposeConstant;
 			}, "gridTemperatures");
 
+			Scribe_Values.Look(ref _outdoorTemperatureOffset, "outdoorTemperatureOffset", 0f);
+
 			Array.Copy(temperatures, curTemperatures, temperatures.Length);
 		}
 
@@ -418,12 +534,16 @@ namespace GridCellTemperature.Core
 			}
 
 			Array.Clear(_airCellGrid, 0, _airCellGrid.Length);
+			Array.Clear(_outdoorCellGrid, 0, _outdoorCellGrid.Length);
+			_indoorCellCount = 0;
+			_outdoorCellCount = 0;
 
 			foreach (var room in _map.regionGrid.AllRooms)
 			{
 				var cells = room.Cells;
+				var isOutdoorRoom = room.UsesOutdoorTemperature || room.PsychologicallyOutdoors;
 
-				if (!room.UsesOutdoorTemperature && !room.PsychologicallyOutdoors)
+				if (!isOutdoorRoom)
 				{
 					if (!_roomTemperatures.TryGetValue(room.ID, out RoomTemperature roomTemperature))
 					{
@@ -440,6 +560,15 @@ namespace GridCellTemperature.Core
 				{
 					var index = CellIndicesUtility.CellToIndex(cell, mapSizeX);
 					_airCellGrid[index] = true;
+					if (isOutdoorRoom)
+					{
+						_outdoorCellGrid[index] = true;
+						_outdoorCellCount++;
+					}
+					else
+					{
+						_indoorCellCount++;
+					}
 				}
 			}
 
@@ -447,6 +576,9 @@ namespace GridCellTemperature.Core
 			{
 				_roomTemperatures.Remove(key);
 			}
+
+			RebuildVentLinks();
+			ApplyOutdoorOutdoorVentTransfers();
 
 			foreach (var (cell, energy) in _pushHeatWaitQueue)
 			{
@@ -463,16 +595,193 @@ namespace GridCellTemperature.Core
 			_roomTemperaturesWaitQueue.Clear();
 		}
 
+		private void RebuildVentLinks()
+		{
+			_ventLinks.Clear();
+			_roomUnionParent.Clear();
+			_outdoorLeakingRoomRoots.Clear();
+
+			_ventBuildings.RemoveWhere(b => b == null || !b.Spawned);
+
+			foreach (var building in _ventBuildings)
+			{
+				if (!ThermalBuildingUtil.IsVentilationActive(building))
+				{
+					continue;
+				}
+
+				if (!TryBuildVentLink(building, out var link))
+				{
+					continue;
+				}
+
+				_ventLinks.Add(link);
+
+				if (!link.A.IsOutdoor && !link.B.IsOutdoor
+				    && link.A.IsValid && link.B.IsValid
+				    && link.A.RoomId != link.B.RoomId)
+				{
+					UnionRooms(link.A.RoomId, link.B.RoomId);
+				}
+				else if (link.A.IsOutdoor ^ link.B.IsOutdoor)
+				{
+					var indoorId = link.A.IsOutdoor ? link.B.RoomId : link.A.RoomId;
+					if (indoorId >= 0)
+					{
+						_outdoorLeakingRoomRoots.Add(FindRoot(indoorId));
+					}
+				}
+			}
+
+			// Re-root outdoor leak set after unions so every merged indoor room is covered.
+			if (_outdoorLeakingRoomRoots.Count > 0)
+			{
+				var leaking = _outdoorLeakingRoomRoots.ToList();
+				_outdoorLeakingRoomRoots.Clear();
+				foreach (var roomId in leaking)
+				{
+					_outdoorLeakingRoomRoots.Add(FindRoot(roomId));
+				}
+			}
+		}
+
+		private bool TryBuildVentLink(Building building, out VentLink link)
+		{
+			link = default;
+			var map = building.Map;
+			if (map == null)
+			{
+				return false;
+			}
+
+			var facing = building.Rotation.FacingCell;
+			IntVec3? sideA = null;
+			IntVec3? sideB = null;
+
+			foreach (var cell in building.OccupiedRect())
+			{
+				var a = cell + facing;
+				var b = cell - facing;
+				if (a.InBounds(map) && a.GetEdifice(map) == null)
+				{
+					sideA ??= a;
+				}
+
+				if (b.InBounds(map) && b.GetEdifice(map) == null)
+				{
+					sideB ??= b;
+				}
+			}
+
+			if (!sideA.HasValue || !sideB.HasValue)
+			{
+				return false;
+			}
+
+			link = new VentLink
+			{
+				Building = building,
+				A = ClassifyEndpoint(sideA.Value),
+				B = ClassifyEndpoint(sideB.Value),
+				Multiplier = Settings.ventExchangeCoeff.Value,
+			};
+			return link.A.IsValid && link.B.IsValid;
+		}
+
+		private VentEndpoint ClassifyEndpoint(IntVec3 cell)
+		{
+			var room = cell.GetRoom(_map);
+			if (room == null)
+			{
+				return new VentEndpoint
+				{
+					Cell = cell,
+					RoomId = -1,
+					IsOutdoor = true,
+					IsValid = true,
+				};
+			}
+
+			var outdoor = room.UsesOutdoorTemperature || room.PsychologicallyOutdoors;
+			return new VentEndpoint
+			{
+				Cell = cell,
+				RoomId = outdoor ? -1 : room.ID,
+				IsOutdoor = outdoor,
+				IsValid = true,
+			};
+		}
+
+		private int FindRoot(int roomId)
+		{
+			if (!_roomUnionParent.TryGetValue(roomId, out var parent))
+			{
+				_roomUnionParent[roomId] = roomId;
+				return roomId;
+			}
+
+			if (parent == roomId)
+			{
+				return roomId;
+			}
+
+			var root = FindRoot(parent);
+			_roomUnionParent[roomId] = root;
+			return root;
+		}
+
+		private void UnionRooms(int a, int b)
+		{
+			var rootA = FindRoot(a);
+			var rootB = FindRoot(b);
+			if (rootA != rootB)
+			{
+				_roomUnionParent[rootB] = rootA;
+			}
+		}
+
+		private void ApplyOutdoorOutdoorVentTransfers()
+		{
+			var temps = CurrentTemperatures;
+			var mapSizeX = _map.Size.x;
+			var roomCoeff = Settings.roomDiffusivity.Value;
+
+			foreach (var link in _ventLinks)
+			{
+				if (!link.A.IsOutdoor || !link.B.IsOutdoor)
+				{
+					continue;
+				}
+
+				var indexA = CellIndicesUtility.CellToIndex(link.A.Cell, mapSizeX);
+				var indexB = CellIndicesUtility.CellToIndex(link.B.Cell, mapSizeX);
+				var tempA = temps[indexA];
+				var tempB = temps[indexB];
+				var d = tempA - tempB;
+				if (Mathf.Abs(d) < 0.0001f)
+				{
+					continue;
+				}
+
+				var rate = Mathf.Clamp01(roomCoeff * Mathf.Max(0f, link.Multiplier));
+				var transfer = d * 0.5f * rate;
+				temps[indexA] -= transfer;
+				temps[indexB] += transfer;
+			}
+		}
+
 		protected Task AsyncSimulationTick()
 		{
 			var size = _map.Size;
 
 			var prev = CurrentTemperatures;
 			var next = NextTemperatures;
-			var outdoorTemperature = _map.mapTemperature.OutdoorTemp;
+			var outdoorTemperature = EffectiveOutdoorTemperature;
+			var baseOutdoorTemperature = _map.mapTemperature.OutdoorTemp;
 			var roofGrid = _map.roofGrid;
 
 			_dataLock = true;
+			float ventLeakedHeat = 0f;
 			{
 				Parallel.For(0, _pushHeatGrid.Length,
 					i =>
@@ -502,16 +811,51 @@ namespace GridCellTemperature.Core
 						next[i] = temperature;
 					});
 
-				Parallel.ForEach(_roomTemperatures,
-					(item) =>
+				var roomGroups = BuildVentMergedRoomGroups();
+				var ventLeakLock = new object();
+				Parallel.ForEach(roomGroups,
+					(group) =>
 					{
-						var roomTemperature = item.Value;
 						float sum = 0f;
-						var rt = roomTemperature.Temperature;
-						var offset = roomTemperature.TemperatureOffset;
-						roomTemperature.TemperatureOffset = 0f;
+						var rt = group.Temperature;
+						var offset = group.TemperatureOffset;
 						var coefficient = Settings.roomDiffusivity.Value;
-						foreach (var cell in roomTemperature.Cells)
+
+						if (group.LeakToOutdoor)
+						{
+							var roomCells = Mathf.Max(1, group.Cells.Count);
+							var ventCountFactor = Mathf.Max(1, group.OutdoorVentCount);
+							var roomSizeFactor = Mathf.Clamp(ventCountFactor / Mathf.Sqrt(roomCells), 0.05f, 1f);
+							var leakRate = Mathf.Clamp01(
+								coefficient
+								* group.OutdoorLeakMultiplier
+								* roomSizeFactor);
+							var dT = outdoorTemperature - rt;
+							var outdoorStep = dT * leakRate;
+							var baseMaxDelta = Mathf.Max(0f, Settings.ventOutdoorMaxDeltaPerTick.Value);
+							if (baseMaxDelta > 0f)
+							{
+								// Heat flow is already proportional to dT. Scale the clamp as well so
+								// larger temperature gaps converge faster, using the full sim range.
+								var normalizedDiff = Mathf.Clamp01(Mathf.Abs(dT) / (MaxTemperature - MinTemperature));
+								var diffFactor = 0.5f + normalizedDiff * 2.5f;
+								var maxDelta = baseMaxDelta * diffFactor;
+								outdoorStep = Mathf.Clamp(outdoorStep, -maxDelta, maxDelta);
+							}
+
+							rt += outdoorStep;
+							// Room cooling (outdoorStep < 0) dumps heat outdoors; warming draws from outdoors.
+							var transferredHeat = -outdoorStep * group.Cells.Count;
+							if (transferredHeat != 0f)
+							{
+								lock (ventLeakLock)
+								{
+									ventLeakedHeat += transferredHeat;
+								}
+							}
+						}
+
+						foreach (var cell in group.Cells)
 						{
 							var cellIndex = CellIndicesUtility.CellToIndex(cell, size.x);
 							var temperature = next[cellIndex] + offset;
@@ -525,16 +869,22 @@ namespace GridCellTemperature.Core
 							sum += temperature;
 						}
 
-						var cellCount = roomTemperature.Cells.Count;
-						if (cellCount > 0)
+						var cellCount = group.Cells.Count;
+						var newRoomAvgTemperature = cellCount > 0 ? sum / cellCount : rt;
+						foreach (var roomId in group.MemberRoomIds)
 						{
-							var newRoomAvgTemperature = sum / cellCount;
-							roomTemperature.Temperature = newRoomAvgTemperature;
+							if (_roomTemperatures.TryGetValue(roomId, out var roomTemperature))
+							{
+								roomTemperature.Temperature = newRoomAvgTemperature;
+								roomTemperature.TemperatureOffset = 0f;
+							}
 						}
 					});
 
 				_currentIndex = (_currentIndex + 1) % 2;
 			}
+
+			AbsorbOutdoorCellHeat(ventLeakedHeat);
 			_dataLock = false;
 
 			var temperatureDrawer = _map.mapTemperature.Drawer as TemperatureCellBoolDrawer;
@@ -544,6 +894,128 @@ namespace GridCellTemperature.Core
 			}
 
 			return Task.CompletedTask;
+		}
+
+		private sealed class MergedRoomGroup
+		{
+			public float Temperature;
+			public float TemperatureOffset;
+			public readonly List<IntVec3> Cells = [];
+			public readonly List<int> MemberRoomIds = [];
+			public bool LeakToOutdoor;
+			public float OutdoorLeakMultiplier = 1f;
+			public int OutdoorVentCount = 0;
+		}
+
+		private List<MergedRoomGroup> BuildVentMergedRoomGroups()
+		{
+			var groupsByRoot = new Dictionary<int, MergedRoomGroup>();
+
+			foreach (var (roomId, roomTemperature) in _roomTemperatures)
+			{
+				if (!roomTemperature.IsValid)
+				{
+					continue;
+				}
+
+				var root = _roomUnionParent.ContainsKey(roomId) ? FindRoot(roomId) : roomId;
+				if (!groupsByRoot.TryGetValue(root, out var group))
+				{
+					group = new MergedRoomGroup
+					{
+						LeakToOutdoor = _outdoorLeakingRoomRoots.Contains(root),
+						OutdoorLeakMultiplier = 1f,
+					};
+					groupsByRoot.Add(root, group);
+				}
+
+				group.MemberRoomIds.Add(roomId);
+				group.TemperatureOffset += roomTemperature.TemperatureOffset;
+
+				var weight = roomTemperature.Cells.Count;
+				var previousCells = group.Cells.Count;
+				if (weight > 0)
+				{
+					if (previousCells <= 0)
+					{
+						group.Temperature = roomTemperature.Temperature;
+					}
+					else
+					{
+						group.Temperature =
+							(group.Temperature * previousCells + roomTemperature.Temperature * weight)
+							/ (previousCells + weight);
+					}
+				}
+
+				group.Cells.AddRange(roomTemperature.Cells);
+			}
+
+			// Strongest vent multiplier toward outdoor for leaking groups.
+			foreach (var link in _ventLinks)
+			{
+				if (!(link.A.IsOutdoor ^ link.B.IsOutdoor))
+				{
+					continue;
+				}
+
+				var indoorId = link.A.IsOutdoor ? link.B.RoomId : link.A.RoomId;
+				if (indoorId < 0)
+				{
+					continue;
+				}
+
+				var root = FindRoot(indoorId);
+				if (groupsByRoot.TryGetValue(root, out var group))
+				{
+					group.OutdoorLeakMultiplier = Mathf.Max(group.OutdoorLeakMultiplier, link.Multiplier);
+					group.OutdoorVentCount++;
+				}
+			}
+
+			return groupsByRoot.Values.ToList();
+		}
+
+		/// <param name="externalHeat">
+		/// Heat in cell-degrees dumped into (or drawn from) the outdoor reservoir this tick
+		/// (e.g. indoor-outdoor vent leaks). Positive warms the outdoor offset.
+		/// </param>
+		private void AbsorbOutdoorCellHeat(float externalHeat)
+		{
+			var effectiveOutdoorTemperature = EffectiveOutdoorTemperature;
+			var temperatures = CurrentTemperatures;
+			var outdoorAbsorptionRate = Mathf.Clamp01(Settings.outdoorHeatAbsorptionRate.Value);
+			var outdoorRecoveryRate = Mathf.Clamp01(Settings.outdoorTemperatureRecoveryRate.Value);
+			float absorbedTemperature = externalHeat;
+
+			if (outdoorAbsorptionRate > 0f && _outdoorCellCount > 0)
+			{
+				for (var i = 0; i < temperatures.Length; i++)
+				{
+					if (!_outdoorCellGrid[i])
+					{
+						continue;
+					}
+
+					var excess = temperatures[i] - effectiveOutdoorTemperature;
+					if (Mathf.Abs(excess) < 0.0001f)
+					{
+						continue;
+					}
+
+					var captured = excess * outdoorAbsorptionRate;
+					temperatures[i] -= captured;
+					absorbedTemperature += captured;
+				}
+			}
+
+			var outdoorThermalMass = OutdoorThermalMass;
+			_outdoorTemperatureOffset += absorbedTemperature / outdoorThermalMass;
+
+			if (outdoorRecoveryRate > 0f)
+			{
+				_outdoorTemperatureOffset += (0f - _outdoorTemperatureOffset) * outdoorRecoveryRate;
+			}
 		}
 
 		private unsafe float NextCellTemperature(int x, int y,
@@ -568,7 +1040,13 @@ namespace GridCellTemperature.Core
 			var roofDef = roofGrid.RoofAt(index.Value);
 
 			float roofWeight;
-			if (roofDef == null)
+			// Outdoor air returns to the global outdoor reservoir via AbsorbOutdoorCellHeat.
+			// Applying sky diffusivity here would discard local heat dumps before they can be absorbed.
+			if (_outdoorCellGrid[index.Value])
+			{
+				roofWeight = 0f;
+			}
+			else if (roofDef == null)
 			{
 				roofWeight = Settings.skyDiffusivity.Value;
 			}

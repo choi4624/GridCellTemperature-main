@@ -7,7 +7,7 @@ namespace GridCellTemperature.Defs
 		public ThermalBuildingRole role;
 
 		/// <summary>
-		/// Neighbor exchange weight while regulated. 1.0 = air-like; values above 1 exchange faster.
+		/// Base exchange coefficient from XML. For vent-like roles, the vent setting scales this value.
 		/// </summary>
 		public float thermalExchangeCoeff = -1f;
 

@@ -12,9 +12,14 @@
   <GridCellTemperature.SettingsRoofDiffusivity>Roof heat exchange</GridCellTemperature.SettingsRoofDiffusivity>
   <GridCellTemperature.SettingsThickRoofDiffusivity>Thick roof heat exchange</GridCellTemperature.SettingsThickRoofDiffusivity>
   <GridCellTemperature.SettingsRoomDiffusivity>Indoor thermal diffusivity</GridCellTemperature.SettingsRoomDiffusivity>
+  <GridCellTemperature.SettingsVentOutdoorMaxDeltaPerTick>Vent indoor-outdoor max change per tick</GridCellTemperature.SettingsVentOutdoorMaxDeltaPerTick>
+  <GridCellTemperature.SettingsOutdoorHeatCapacityPerCell>Outdoor heat capacity per cell</GridCellTemperature.SettingsOutdoorHeatCapacityPerCell>
+  <GridCellTemperature.SettingsOutdoorHeatAbsorptionRate>Outdoor heat absorption rate</GridCellTemperature.SettingsOutdoorHeatAbsorptionRate>
+  <GridCellTemperature.SettingsOutdoorTemperatureRecoveryRate>Outdoor temperature recovery rate</GridCellTemperature.SettingsOutdoorTemperatureRecoveryRate>
 
   <GridCellTemperature.SettingsBuildingDefaultsHeader>Building heat exchange defaults</GridCellTemperature.SettingsBuildingDefaultsHeader>
   <GridCellTemperature.SettingsDoorExchangeCoeff>Closed door heat exchange</GridCellTemperature.SettingsDoorExchangeCoeff>
+  <GridCellTemperature.SettingsVentExchangeCoeff>Vent heat exchange multiplier</GridCellTemperature.SettingsVentExchangeCoeff>
   <GridCellTemperature.SettingsVacuumPassableExchangeCoeff>Vacuum-passable barrier heat exchange</GridCellTemperature.SettingsVacuumPassableExchangeCoeff>
   <GridCellTemperature.SettingsImpassableBuildingExchangeCoeff>Impassable building heat exchange</GridCellTemperature.SettingsImpassableBuildingExchangeCoeff>
   <GridCellTemperature.SettingsPassableBuildingExchangeCoeff>Passable building heat exchange</GridCellTemperature.SettingsPassableBuildingExchangeCoeff>

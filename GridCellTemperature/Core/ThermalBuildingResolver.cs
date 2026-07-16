@@ -23,11 +23,19 @@ namespace GridCellTemperature.Core
 
 	public static class ThermalBuildingResolver
 	{
+		/// <summary>Base exchange when a vent-like def has no XML thermalExchangeCoeff.</summary>
+		private const float DefaultVentExchangeBase = 1f;
+
 		public static bool TryResolveProfile(Building building, out ResolvedThermalProfile profile)
 		{
 			profile = default;
 
 			if (building?.def?.building == null)
+			{
+				return false;
+			}
+
+			if (ShouldSkipThermalExchange(building))
 			{
 				return false;
 			}
@@ -43,9 +51,7 @@ namespace GridCellTemperature.Core
 				var role = NormalizeRole(building, ext.role);
 				profile = new ResolvedThermalProfile(
 					role,
-					ext.HasThermalExchangeCoeff
-						? ext.thermalExchangeCoeff
-						: GetDefaultCoeffForRole(role),
+					ResolveExchangeCoeff(role, ext),
 					fromExtension: true);
 				return true;
 			}
@@ -57,15 +63,44 @@ namespace GridCellTemperature.Core
 			role switch
 			{
 				ThermalBuildingRole.Door => Settings.doorExchangeCoeff.Value,
+				ThermalBuildingRole.Ventilation => DefaultVentExchangeBase * Settings.ventExchangeCoeff.Value,
 				ThermalBuildingRole.VacuumPassable => Settings.vacuumPassableExchangeCoeff.Value,
 				ThermalBuildingRole.VacuumBarrier => Settings.wallMassDiffusivity.Value,
-				ThermalBuildingRole.Ventilation
-					or ThermalBuildingRole.OverWallThermal
-					or ThermalBuildingRole.PassableBuilding => Settings.passableBuildingExchangeCoeff.Value,
+				ThermalBuildingRole.OverWallThermal => DefaultVentExchangeBase * Settings.ventExchangeCoeff.Value,
+				ThermalBuildingRole.PassableBuilding => Settings.passableBuildingExchangeCoeff.Value,
 				ThermalBuildingRole.ThermalBarrier => Settings.wallMassDiffusivity.Value,
 				ThermalBuildingRole.ImpassableBuilding => Settings.impassableBuildingExchangeCoeff.Value,
 				_ => Settings.airDiffusivity.Value,
 			};
+
+		/// <summary>
+		/// XML thermalExchangeCoeff is the base value when set.
+		/// Vent-like roles multiply that base by the vent exchange setting (default 1).
+		/// </summary>
+		private static float ResolveExchangeCoeff(ThermalBuildingRole role, ThermalBuildingExtension ext)
+		{
+			if (UsesVentExchangeMultiplier(role, ext))
+			{
+				var baseCoeff = ext?.HasThermalExchangeCoeff == true
+					? ext.thermalExchangeCoeff
+					: DefaultVentExchangeBase;
+				return baseCoeff * Settings.ventExchangeCoeff.Value;
+			}
+
+			if (ext?.HasThermalExchangeCoeff == true)
+			{
+				return ext.thermalExchangeCoeff;
+			}
+
+			return GetDefaultCoeffForRole(role);
+		}
+
+		private static bool UsesVentExchangeMultiplier(ThermalBuildingRole role, ThermalBuildingExtension ext) =>
+			role is ThermalBuildingRole.Ventilation
+			|| (role is ThermalBuildingRole.OverWallThermal && !HasThermalSource(ext));
+
+		private static bool HasThermalSource(ThermalBuildingExtension ext) =>
+			ext != null && (ext.heatingPerSecond > 0f || ext.coolingPerSecond > 0f);
 
 		private static bool TryResolveAutoProfile(Building building, out ResolvedThermalProfile profile)
 		{
@@ -94,7 +129,7 @@ namespace GridCellTemperature.Core
 			{
 				profile = new ResolvedThermalProfile(
 					ThermalBuildingRole.Ventilation,
-					Settings.passableBuildingExchangeCoeff.Value,
+					ResolveExchangeCoeff(ThermalBuildingRole.Ventilation, null),
 					fromExtension: false);
 				return true;
 			}
@@ -115,9 +150,14 @@ namespace GridCellTemperature.Core
 
 			if (def.passability == Traversability.PassThroughOnly)
 			{
+				if (!IsThroughWallThermalBuilding(building))
+				{
+					return false;
+				}
+
 				profile = new ResolvedThermalProfile(
 					ThermalBuildingRole.OverWallThermal,
-					Settings.passableBuildingExchangeCoeff.Value,
+					ResolveExchangeCoeff(ThermalBuildingRole.OverWallThermal, null),
 					fromExtension: false);
 				return true;
 			}
@@ -150,11 +190,6 @@ namespace GridCellTemperature.Core
 
 		private static bool IsThermallyRelevantPassable(ThingDef def)
 		{
-			if (def.building?.isAttachment == true)
-			{
-				return true;
-			}
-
 			if (def.Fillage != FillCategory.None)
 			{
 				return true;
@@ -162,6 +197,36 @@ namespace GridCellTemperature.Core
 
 			return def.size.Area > 1;
 		}
+
+		/// <summary>
+		/// Wall-mounted decorations and side-only attachments must not override wall cells.
+		/// Through-wall vents/coolers (vanilla or Replace Stuff) still participate.
+		/// </summary>
+		private static bool ShouldSkipThermalExchange(Building building) =>
+			IsWallMountedAttachment(building) && !IsThroughWallThermalBuilding(building);
+
+		private static bool IsWallMountedAttachment(Building building)
+		{
+			var def = building.def;
+			return def.building?.isAttachment == true
+				|| def.altitudeLayer == AltitudeLayer.BuildingOnTop;
+		}
+
+		/// <summary>
+		/// Buildings that thermally bridge both sides of a wall tile (vents, coolers, over-wall variants).
+		/// </summary>
+		private static bool IsThroughWallThermalBuilding(Building building)
+		{
+			if (building is Building_Vent or Building_Cooler)
+			{
+				return true;
+			}
+
+			return building.def.building?.canPlaceOverWall == true;
+		}
+
+		public static bool IsBuildingOnTop(ThingDef def) =>
+			def?.building != null && def.altitudeLayer == AltitudeLayer.BuildingOnTop;
 
 		public static bool IsWallLike(ThingDef def)
 		{
@@ -189,6 +254,14 @@ namespace GridCellTemperature.Core
 
 			return role;
 		}
+
+		public static bool RoleUsesSettingsExchangeCoeff(ThermalBuildingRole role) =>
+			role is ThermalBuildingRole.Ventilation
+				or ThermalBuildingRole.ImpassableBuilding
+				or ThermalBuildingRole.PassableBuilding
+				or ThermalBuildingRole.VacuumPassable
+				or ThermalBuildingRole.Door
+				or ThermalBuildingRole.VacuumBarrier;
 
 		public static bool NeedsPeriodicUpdate(Building building, ResolvedThermalProfile profile) =>
 			building is Building_VacBarrier

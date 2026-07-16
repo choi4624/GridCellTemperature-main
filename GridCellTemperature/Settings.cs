@@ -8,7 +8,10 @@ namespace GridCellTemperature
 {
 	public class Settings : ModSettings
 	{
-		private const int SettingsVersion = 4;
+		private const int SettingsVersion = 9;
+
+		public const float MaxBuildingExchangeCoeff = 5f;
+		public const float MaxDoorExchangeCoeff = 1f;
 
 		public static readonly Setting<bool> viewSimTickTime = new(nameof(viewSimTickTime), false);
 		public static readonly Setting<int> baseHeatTransferCoefficient = new(nameof(baseHeatTransferCoefficient), 3);
@@ -19,7 +22,12 @@ namespace GridCellTemperature
 		public static readonly Setting<float> roofDiffusivity = new(nameof(roofDiffusivity), 0.025f);
 		public static readonly Setting<float> thickRoofDiffusivity = new(nameof(thickRoofDiffusivity), 0.015f);
 		public static readonly Setting<float> roomDiffusivity = new(nameof(roomDiffusivity), 0.5f);
+		public static readonly Setting<float> ventOutdoorMaxDeltaPerTick = new(nameof(ventOutdoorMaxDeltaPerTick), 6f);
+		public static readonly Setting<float> outdoorHeatCapacityPerCell = new(nameof(outdoorHeatCapacityPerCell), 5f);
+		public static readonly Setting<float> outdoorHeatAbsorptionRate = new(nameof(outdoorHeatAbsorptionRate), 0.05f);
+		public static readonly Setting<float> outdoorTemperatureRecoveryRate = new(nameof(outdoorTemperatureRecoveryRate), 0.01f);
 		public static readonly Setting<float> doorExchangeCoeff = new(nameof(doorExchangeCoeff), 0.25f);
+		public static readonly Setting<float> ventExchangeCoeff = new(nameof(ventExchangeCoeff), 1f);
 		public static readonly Setting<float> vacuumPassableExchangeCoeff = new(nameof(vacuumPassableExchangeCoeff), 0.5f);
 		public static readonly Setting<float> impassableBuildingExchangeCoeff = new(nameof(impassableBuildingExchangeCoeff), 1f);
 		public static readonly Setting<float> passableBuildingExchangeCoeff = new(nameof(passableBuildingExchangeCoeff), 0.35f);

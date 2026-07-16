@@ -1,3 +1,4 @@
+using GridCellTemperature.Core;
 using GridCellTemperature.Defs;
 using Verse;
 
@@ -21,7 +22,9 @@ namespace GridCellTemperature
 					continue;
 				}
 
-				if (ext.RequiresThermalExchangeCoeff && !ext.HasThermalExchangeCoeff)
+				if (ext.RequiresThermalExchangeCoeff
+				    && !ext.HasThermalExchangeCoeff
+				    && !ThermalBuildingResolver.RoleUsesSettingsExchangeCoeff(ext.role))
 				{
 					Mod.Warning(
 						$"ThingDef '{def.defName}' has role {ext.role} but thermalExchangeCoeff is not set.");

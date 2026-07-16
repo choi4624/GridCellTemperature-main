@@ -8,5 +8,12 @@
   <GridCellTemperature.ThermalCooling>Grid cooling</GridCellTemperature.ThermalCooling>
   <GridCellTemperature.ThermalVacBarrierBlocking>Heat sealed (powered): {0}</GridCellTemperature.ThermalVacBarrierBlocking>
   <GridCellTemperature.ThermalVacBarrierPassing>Heat passing (unpowered): {0}</GridCellTemperature.ThermalVacBarrierPassing>
+  <GridCellTemperature.ThermalVentIndoorMerge>Vent: rooms thermally merged</GridCellTemperature.ThermalVentIndoorMerge>
+  <GridCellTemperature.ThermalVentIndoorOutdoor>Vent: leaking indoor toward outdoor</GridCellTemperature.ThermalVentIndoorOutdoor>
+  <GridCellTemperature.ThermalVentOutdoorOutdoor>Vent: outdoor high-to-low exchange</GridCellTemperature.ThermalVentOutdoorOutdoor>
+  <GridCellTemperature.ThermalVentInactive>Vent: inactive</GridCellTemperature.ThermalVentInactive>
+
+  <GridCellTemperature.DevOutdoorTemperatureLine1>Eq: {0} / Cap: {1}</GridCellTemperature.DevOutdoorTemperatureLine1>
+  <GridCellTemperature.DevOutdoorTemperatureLine2>Δ: {0} / Cell: {1} / Outdoor: {2}</GridCellTemperature.DevOutdoorTemperatureLine2>
 
 </LanguageData>

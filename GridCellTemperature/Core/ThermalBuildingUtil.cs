@@ -13,14 +13,27 @@ namespace GridCellTemperature.Core
 				return;
 			}
 
-			if (!ThermalBuildingResolver.TryResolveProfile(building, out var profile))
+			var grid = TemperatureGrid.GetTemperatureGrid(building.Map);
+			if (grid == null)
 			{
 				return;
 			}
 
-			var grid = TemperatureGrid.GetTemperatureGrid(building.Map);
-			if (grid == null)
+			if (!ThermalBuildingResolver.TryResolveProfile(building, out var profile))
 			{
+				// This building doesn't participate (e.g. a plain wall). Another building may share
+				// the cell (over-wall cooler), so recompute instead of blindly clearing.
+				foreach (var cell in building.OccupiedRect())
+				{
+					RecomputeCell(building.Map, grid, cell);
+				}
+
+				return;
+			}
+
+			if (profile.Role == ThermalBuildingRole.Ventilation)
+			{
+				UpdateVentilationBuilding(building, grid);
 				return;
 			}
 
@@ -28,6 +41,61 @@ namespace GridCellTemperature.Core
 			{
 				ApplyCell(building, profile, grid, cell);
 			}
+		}
+
+		/// <summary>
+		/// Vents connect rooms through the room-average pipeline; they do not write cell exchange coeffs.
+		/// </summary>
+		private static void UpdateVentilationBuilding(Building building, TemperatureGrid grid)
+		{
+			foreach (var cell in building.OccupiedRect())
+			{
+				grid.SetThermalExchange(cell, null);
+			}
+
+			if (building.Spawned && IsVentilationActive(building))
+			{
+				grid.RegisterVent(building);
+			}
+			else
+			{
+				grid.UnregisterVent(building);
+			}
+		}
+
+		/// <summary>
+		/// Rebuilds a single cell's thermal state from whatever thermal building currently occupies it.
+		/// Prevents a co-located non-thermal edifice (wall) from wiping an over-wall cooler's cell.
+		/// </summary>
+		private static void RecomputeCell(Map map, TemperatureGrid grid, IntVec3 cell)
+		{
+			if (map != null)
+			{
+				var things = map.thingGrid.ThingsListAtFast(cell);
+				for (var i = 0; i < things.Count; i++)
+				{
+					if (things[i] is not Building occupant || !occupant.Spawned)
+					{
+						continue;
+					}
+
+					if (!ThermalBuildingResolver.TryResolveProfile(occupant, out var occupantProfile))
+					{
+						continue;
+					}
+
+					if (occupantProfile.Role == ThermalBuildingRole.Ventilation)
+					{
+						continue;
+					}
+
+					ApplyCell(occupant, occupantProfile, grid, cell);
+					return;
+				}
+			}
+
+			grid.SetWallThermalCoeff(cell, null);
+			grid.SetThermalExchange(cell, null);
 		}
 
 		private static void ApplyCell(Building building, ResolvedThermalProfile profile, TemperatureGrid grid, IntVec3 cell)
@@ -214,9 +282,16 @@ namespace GridCellTemperature.Core
 			}
 		}
 
-		public static void UnregisterThermalSource(Building building)
+		public static void UnregisterThermalSource(Building building, Map map = null)
 		{
-			TemperatureGrid.GetTemperatureGrid(building.Map)?.UnregisterThermalSource(building);
+			map ??= building?.Map;
+			TemperatureGrid.GetTemperatureGrid(map)?.UnregisterThermalSource(building);
+		}
+
+		public static void UnregisterVent(Building building, Map map = null)
+		{
+			map ??= building?.Map;
+			TemperatureGrid.GetTemperatureGrid(map)?.UnregisterVent(building);
 		}
 
 		public static void RefreshAllBuildings(Map map)
@@ -301,6 +376,24 @@ namespace GridCellTemperature.Core
 				return null;
 			}
 
+			if (profile.Role == ThermalBuildingRole.Ventilation)
+			{
+				if (!IsVentilationActive(building))
+				{
+					return "GridCellTemperature.ThermalVentInactive".Translate();
+				}
+
+				var grid = TemperatureGrid.GetTemperatureGrid(building.Map);
+				var info = grid?.GetVentLinkInspectInfo(building);
+				if (info != null)
+				{
+					return info;
+				}
+
+				// Links rebuild on the next sim tick; classify immediately for inspect.
+				return ClassifyVentInspectFallback(building);
+			}
+
 			if (IsRegulatedThermalState(building, profile.Role))
 			{
 				return $"{"GridCellTemperature.ThermalRegulated".Translate()}: {profile.ThermalExchangeCoeff:0.###}";
@@ -311,10 +404,56 @@ namespace GridCellTemperature.Core
 				: "GridCellTemperature.ThermalDefaultPass".Translate(Settings.airDiffusivity.Value.ToString("0.###"));
 		}
 
+		private static string ClassifyVentInspectFallback(Building building)
+		{
+			var map = building.Map;
+			if (map == null)
+			{
+				return "GridCellTemperature.ThermalVentInactive".Translate();
+			}
+
+			var facing = building.Rotation.FacingCell;
+			bool? outdoorA = null;
+			bool? outdoorB = null;
+
+			foreach (var cell in building.OccupiedRect())
+			{
+				var a = cell + facing;
+				var b = cell - facing;
+				if (outdoorA == null && a.InBounds(map) && a.GetEdifice(map) == null)
+				{
+					var room = a.GetRoom(map);
+					outdoorA = room == null || room.UsesOutdoorTemperature || room.PsychologicallyOutdoors;
+				}
+
+				if (outdoorB == null && b.InBounds(map) && b.GetEdifice(map) == null)
+				{
+					var room = b.GetRoom(map);
+					outdoorB = room == null || room.UsesOutdoorTemperature || room.PsychologicallyOutdoors;
+				}
+			}
+
+			if (outdoorA == null || outdoorB == null)
+			{
+				return "GridCellTemperature.ThermalVentInactive".Translate();
+			}
+
+			if (outdoorA.Value && outdoorB.Value)
+			{
+				return "GridCellTemperature.ThermalVentOutdoorOutdoor".Translate();
+			}
+
+			if (outdoorA.Value || outdoorB.Value)
+			{
+				return "GridCellTemperature.ThermalVentIndoorOutdoor".Translate();
+			}
+
+			return "GridCellTemperature.ThermalVentIndoorMerge".Translate();
+		}
+
 		private static bool UsesWallFallbackWhenUnregulated(ThermalBuildingRole role) =>
 			role is ThermalBuildingRole.VacuumPassable
 				or ThermalBuildingRole.VacuumBarrier
-				or ThermalBuildingRole.Ventilation
 				or ThermalBuildingRole.OverWallThermal;
 	}
 

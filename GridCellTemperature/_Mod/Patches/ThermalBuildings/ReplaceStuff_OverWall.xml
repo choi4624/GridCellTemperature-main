@@ -5,8 +5,8 @@
     <xpath>Defs/ThingDef[defName="Vent_Over"]</xpath>
     <value>
       <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
-        <role>OverWallThermal</role>
-        <thermalExchangeCoeff>2.0</thermalExchangeCoeff>
+        <role>Ventilation</role>
+        <thermalExchangeCoeff>3.0</thermalExchangeCoeff>
       </li>
     </value>
   </Operation>
@@ -15,8 +15,8 @@
     <xpath>Defs/ThingDef[defName="Vent_Over2W"]</xpath>
     <value>
       <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
-        <role>OverWallThermal</role>
-        <thermalExchangeCoeff>2.0</thermalExchangeCoeff>
+        <role>Ventilation</role>
+        <thermalExchangeCoeff>3.0</thermalExchangeCoeff>
       </li>
     </value>
   </Operation>

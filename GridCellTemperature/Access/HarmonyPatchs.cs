@@ -4,7 +4,9 @@ using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using Verse;
 
 namespace GridCellTemperature.Access
@@ -105,6 +107,92 @@ namespace GridCellTemperature.Access
 			}
 
 			grid.GetTemperatureString(ref __result);
+		}
+	}
+
+	/// <summary>
+	/// Dev outdoor debug is two lines; expand the temperature label rect so it is not clipped.
+	/// </summary>
+	[HarmonyPatch(typeof(GlobalControls), nameof(GlobalControls.GlobalControlsOnGUI))]
+	public static class GlobalControls_GlobalControlsOnGUI_DevTempLayout
+	{
+		public static float TemperatureLabelHeight() => Prefs.DevMode ? 48f : 26f;
+
+		public static float TemperatureLabelWidth() => Prefs.DevMode ? 380f : 293f;
+
+		public static float TemperatureLabelXInset() => Prefs.DevMode ? 200f : 100f;
+
+		public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+		{
+			var codes = instructions.ToList();
+			var temperatureString = AccessTools.Method(typeof(GlobalControls), "TemperatureString");
+			var heightGetter = AccessTools.Method(typeof(GlobalControls_GlobalControlsOnGUI_DevTempLayout), nameof(TemperatureLabelHeight));
+			var widthGetter = AccessTools.Method(typeof(GlobalControls_GlobalControlsOnGUI_DevTempLayout), nameof(TemperatureLabelWidth));
+			var xInsetGetter = AccessTools.Method(typeof(GlobalControls_GlobalControlsOnGUI_DevTempLayout), nameof(TemperatureLabelXInset));
+			var rectCtor = AccessTools.Constructor(typeof(UnityEngine.Rect),
+				[typeof(float), typeof(float), typeof(float), typeof(float)]);
+
+			for (var i = 0; i < codes.Count; i++)
+			{
+				if (!codes[i].Calls(temperatureString))
+				{
+					continue;
+				}
+
+				for (var j = i - 1; j >= 0 && j >= i - 20; j--)
+				{
+					if (codes[j].opcode != OpCodes.Newobj || !Equals(codes[j].operand, rectCtor))
+					{
+						continue;
+					}
+
+					// new Rect(num - xInset, num2 - height, width, height)
+					// stack before newobj: ..., x, y, width, height
+					if (j >= 1 && IsLdcR4(codes[j - 1], 26f))
+					{
+						codes[j - 1] = new CodeInstruction(OpCodes.Call, heightGetter);
+					}
+
+					if (j >= 2 && IsLdcR4(codes[j - 2], 293f))
+					{
+						codes[j - 2] = new CodeInstruction(OpCodes.Call, widthGetter);
+					}
+
+					if (j >= 4 && IsLdcR4(codes[j - 4], 26f))
+					{
+						codes[j - 4] = new CodeInstruction(OpCodes.Call, heightGetter);
+					}
+
+					if (j >= 7 && IsLdcR4(codes[j - 7], 100f))
+					{
+						codes[j - 7] = new CodeInstruction(OpCodes.Call, xInsetGetter);
+					}
+
+					break;
+				}
+
+				for (var j = i + 1; j < codes.Count && j < i + 25; j++)
+				{
+					if (!IsLdcR4(codes[j], 26f))
+					{
+						continue;
+					}
+
+					codes[j] = new CodeInstruction(OpCodes.Call, heightGetter);
+					break;
+				}
+
+				break;
+			}
+
+			return codes;
+		}
+
+		private static bool IsLdcR4(CodeInstruction instruction, float value)
+		{
+			return instruction.opcode == OpCodes.Ldc_R4
+			       && instruction.operand is float f
+			       && System.Math.Abs(f - value) < 0.001f;
 		}
 	}
 
@@ -451,10 +539,15 @@ namespace GridCellTemperature.Access
 	[HarmonyPatch(typeof(Building), nameof(Building.DeSpawn))]
 	public static class Building_DeSpawn
 	{
-		public static void Postfix(Building __instance, DestroyMode mode)
+		public static void Prefix(Building __instance, out Map __state)
 		{
-			ThermalBuildingUtil.UnregisterThermalSource(__instance);
-			ThermalBuildingUtil.UpdateBuilding(__instance);
+			__state = __instance.Map;
+		}
+
+		public static void Postfix(Building __instance, DestroyMode mode, Map __state)
+		{
+			ThermalBuildingUtil.UnregisterThermalSource(__instance, __state);
+			ThermalBuildingUtil.UnregisterVent(__instance, __state);
 		}
 	}
 

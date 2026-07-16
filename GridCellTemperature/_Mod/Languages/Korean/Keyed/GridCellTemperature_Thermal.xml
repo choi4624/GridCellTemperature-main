@@ -8,5 +8,12 @@
   <GridCellTemperature.ThermalCooling>그리드 냉각</GridCellTemperature.ThermalCooling>
   <GridCellTemperature.ThermalVacBarrierBlocking>열 차단 (전원 켜짐): {0}</GridCellTemperature.ThermalVacBarrierBlocking>
   <GridCellTemperature.ThermalVacBarrierPassing>열 통과 (전원 꺼짐): {0}</GridCellTemperature.ThermalVacBarrierPassing>
+  <GridCellTemperature.ThermalVentIndoorMerge>환풍: 방 열합침</GridCellTemperature.ThermalVentIndoorMerge>
+  <GridCellTemperature.ThermalVentIndoorOutdoor>환풍: 실내→야외 누출</GridCellTemperature.ThermalVentIndoorOutdoor>
+  <GridCellTemperature.ThermalVentOutdoorOutdoor>환풍: 실외 고온→저온 교환</GridCellTemperature.ThermalVentOutdoorOutdoor>
+  <GridCellTemperature.ThermalVentInactive>환풍: 비활성</GridCellTemperature.ThermalVentInactive>
+
+  <GridCellTemperature.DevOutdoorTemperatureLine1>평형: {0} / 용량: {1}</GridCellTemperature.DevOutdoorTemperatureLine1>
+  <GridCellTemperature.DevOutdoorTemperatureLine2>증감: {0} / 셀: {1} / 실외: {2}</GridCellTemperature.DevOutdoorTemperatureLine2>
 
 </LanguageData>

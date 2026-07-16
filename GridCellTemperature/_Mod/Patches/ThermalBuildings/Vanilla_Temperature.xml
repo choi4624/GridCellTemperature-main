@@ -6,7 +6,7 @@
     <value>
       <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
         <role>Ventilation</role>
-        <thermalExchangeCoeff>2.0</thermalExchangeCoeff>
+        <thermalExchangeCoeff>3.0</thermalExchangeCoeff>
       </li>
     </value>
   </Operation>

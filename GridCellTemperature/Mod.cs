@@ -1,4 +1,6 @@
-﻿using HarmonyLib;
+﻿using GridCellTemperature.Core;
+using HarmonyLib;
+using RimWorld;
 using UnityEngine;
 using Verse;
 
@@ -75,25 +77,55 @@ namespace GridCellTemperature
 			listingSettings.SliderLabeled(
 				"GridCellTemperature.SettingsRoomDiffusivity".Translate(),
 				ref Settings.roomDiffusivity.Value, 0f, 1f, 0.001f);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsVentOutdoorMaxDeltaPerTick".Translate(),
+				ref Settings.ventOutdoorMaxDeltaPerTick.Value, 0f, 20f, 0.1f);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsOutdoorHeatCapacityPerCell".Translate(),
+				ref Settings.outdoorHeatCapacityPerCell.Value, 0.1f, 100f, 0.1f);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsOutdoorHeatAbsorptionRate".Translate(),
+				ref Settings.outdoorHeatAbsorptionRate.Value, 0f, 1f, 0.001f);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsOutdoorTemperatureRecoveryRate".Translate(),
+				ref Settings.outdoorTemperatureRecoveryRate.Value, 0f, 0.1f, 0.001f);
 
 			listingSettings.Gap(6f);
 			listingSettings.Label("GridCellTemperature.SettingsBuildingDefaultsHeader".Translate());
 			listingSettings.SliderLabeled(
 				"GridCellTemperature.SettingsDoorExchangeCoeff".Translate(),
-				ref Settings.doorExchangeCoeff.Value, 0f, 1f, 0.001f);
+				ref Settings.doorExchangeCoeff.Value, 0f, Settings.MaxDoorExchangeCoeff, 0.001f);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsVentExchangeCoeff".Translate(),
+				ref Settings.ventExchangeCoeff.Value, 0f, Settings.MaxBuildingExchangeCoeff, 0.001f);
 			listingSettings.SliderLabeled(
 				"GridCellTemperature.SettingsVacuumPassableExchangeCoeff".Translate(),
-				ref Settings.vacuumPassableExchangeCoeff.Value, 0f, 1f, 0.001f);
+				ref Settings.vacuumPassableExchangeCoeff.Value, 0f, Settings.MaxBuildingExchangeCoeff, 0.001f);
 			listingSettings.SliderLabeled(
 				"GridCellTemperature.SettingsImpassableBuildingExchangeCoeff".Translate(),
-				ref Settings.impassableBuildingExchangeCoeff.Value, 0f, 2f, 0.001f);
+				ref Settings.impassableBuildingExchangeCoeff.Value, 0f, Settings.MaxBuildingExchangeCoeff, 0.001f);
 			listingSettings.SliderLabeled(
 				"GridCellTemperature.SettingsPassableBuildingExchangeCoeff".Translate(),
-				ref Settings.passableBuildingExchangeCoeff.Value, 0f, 1f, 0.001f);
+				ref Settings.passableBuildingExchangeCoeff.Value, 0f, Settings.MaxBuildingExchangeCoeff, 0.001f);
 
 			listingSettings.EndScrollView(ref viewRect);
 		}
 
 		public override string SettingsCategory() => "GridCellTemperature.SettingsCategory".Translate();
+
+		public override void WriteSettings()
+		{
+			base.WriteSettings();
+
+			if (Current.ProgramState != ProgramState.Playing)
+			{
+				return;
+			}
+
+			foreach (var map in Find.Maps)
+			{
+				ThermalBuildingUtil.RefreshAllBuildings(map);
+			}
+		}
 	}
 }
