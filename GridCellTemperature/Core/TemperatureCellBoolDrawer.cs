@@ -8,6 +8,14 @@ using Verse;
 
 namespace GridCellTemperature.Core
 {
+	/// <summary>
+	/// EN: Per-cell temperature overlay drawer. Marks color dirty when the grid sim finishes,
+	/// then patches vertex colors without a full mesh rebuild when possible. Skip all mesh work
+	/// while the temperature overlay is hidden to avoid wasting main-thread CPU.
+	/// KO: 셀 단위 온도 오버레이 드로어입니다. 격자 시뮬이 끝나면 색상 dirty만 표시하고,
+	/// 가능하면 메시 전체 재생성 없이 정점 색만 갱신합니다. 온도 오버레이가 꺼져 있을 때는
+	/// 메시 작업을 건너뛰어 메인 스레드 CPU 낭비를 막습니다.
+	/// </summary>
 	public class TemperatureCellBoolDrawer : CellBoolDrawer
 	{
 		private bool _isDirtyTemperatureValues = false;
@@ -47,11 +55,21 @@ namespace GridCellTemperature.Core
 		{
 		}
 
+		/// <summary>
+		/// EN: Cheap flag set after each simulation tick. Actual SetColors runs only when the overlay is visible.
+		/// KO: 시뮬 틱마다 올리는 가벼운 플래그입니다. 실제 SetColors는 오버레이가 보일 때만 실행됩니다.
+		/// </summary>
 		public void MarkTemperatureAsDirty()
 		{
 			_isDirtyTemperatureValues = true;
 		}
 
+		/// <summary>
+		/// EN: TemperatureUpdate calls this every frame; skip mesh work when the overlay is hidden.
+		/// Keep the dirty flag so colors refresh on the first visible frame after the overlay is toggled on.
+		/// KO: TemperatureUpdate가 매 프레임 호출합니다. 오버레이가 꺼져 있으면 메시 작업을 건너뛰고,
+		/// dirty 플래그는 유지해 다시 켤 때 첫 프레임에 색이 갱신되게 합니다.
+		/// </summary>
 		public void TemperatureCellBoolDrawer_CellBoolDrawerUpdate()
 		{
 			if (!_isDirtyTemperatureValues || _indexToColorIndex == null)
@@ -59,8 +77,6 @@ namespace GridCellTemperature.Core
 				return;
 			}
 
-			// TemperatureUpdate calls this every frame; skip mesh work when overlay is hidden.
-			// Keep _isDirtyTemperatureValues so colors refresh on the first visible frame.
 			if (!Find.PlaySettings.showTemperatureOverlay || Find.ScreenshotModeHandler.Active)
 			{
 				return;
@@ -103,6 +119,10 @@ namespace GridCellTemperature.Core
 			}
 		}
 
+		/// <summary>
+		/// EN: Full mesh rebuild (topology change). Uses RimWorld 1.6 static working buffers on CellBoolDrawer.
+		/// KO: 토폴로지 변경 시 전체 메시 재생성입니다. RimWorld 1.6의 CellBoolDrawer static 작업 버퍼를 사용합니다.
+		/// </summary>
 		public void TemperatureCellBoolDrawer_RegenerateMesh()
 		{
 			var mapSizeX = (int)MapSizeXField.GetValue(this);
