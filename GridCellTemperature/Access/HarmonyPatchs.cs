@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using UnityEngine;
 using Verse;
 
 namespace GridCellTemperature.Access
@@ -99,7 +100,7 @@ namespace GridCellTemperature.Access
 		public static void Postfix(Map __instance)
 		{
 			var grids = TemperatureGrid.temperatureGrids;
-			grids.Remove(__instance.uniqueID);
+			grids.TryRemove(__instance.uniqueID, out _);
 		}
 	}
 
@@ -281,6 +282,180 @@ namespace GridCellTemperature.Access
 			}
 			__result = drawerInt;
 			return false;
+		}
+	}
+
+	/// <summary>
+	/// Changes only the temperature inputs and the partial-roof branch in vanilla steady effects.
+	/// All SnowGrid, fire, weather and random operations remain in the original method so YaOpt can
+	/// apply its delayed/thread-safe transpiler to those operations.
+	/// </summary>
+	[HarmonyPatch(typeof(SteadyEnvironmentEffects), "DoCellSteadyEffects")]
+	[HarmonyBefore("YetAnotherOptimizer")]
+	public static class SteadyEnvironmentEffects_DoCellSteadyEffects
+	{
+		private static readonly FieldInfo OutdoorMeltAmountField =
+			AccessTools.Field(typeof(SteadyEnvironmentEffects), "outdoorMeltAmount");
+
+		private static readonly FieldInfo SnowRateField =
+			AccessTools.Field(typeof(SteadyEnvironmentEffects), "snowRate");
+
+		private static readonly AccessTools.FieldRef<SteadyEnvironmentEffects, Map> MapFieldRef =
+			AccessTools.FieldRefAccess<SteadyEnvironmentEffects, Map>("map");
+
+		private static readonly AccessTools.FieldRef<SteadyEnvironmentEffects, float> SnowRateFieldRef =
+			AccessTools.FieldRefAccess<SteadyEnvironmentEffects, float>("snowRate");
+
+		private static readonly MethodInfo RoomTemperatureGetter =
+			AccessTools.PropertyGetter(typeof(Room), nameof(Room.Temperature));
+
+		private static readonly MethodInfo CellOutdoorMeltAmountMethod =
+			AccessTools.Method(typeof(SteadyEnvironmentEffects_DoCellSteadyEffects), nameof(CellOutdoorMeltAmount));
+
+		private static readonly MethodInfo CellTemperatureMethod =
+			AccessTools.Method(typeof(SteadyEnvironmentEffects_DoCellSteadyEffects), nameof(CellTemperature));
+
+		private static readonly MethodInfo CellSnowRateMethod =
+			AccessTools.Method(typeof(SteadyEnvironmentEffects_DoCellSteadyEffects), nameof(CellSnowRate));
+
+		public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+		{
+			var codes = instructions.ToList();
+			var outdoorMeltLoads = codes.Count(code => code.LoadsField(OutdoorMeltAmountField));
+			var snowRateLoads = codes.Count(code => code.LoadsField(SnowRateField));
+			var roomTemperatureLoads = codes.Count(code => code.Calls(RoomTemperatureGetter));
+			var outdoorBranchIndex = FindOutdoorBranchOr(codes);
+
+			if (outdoorMeltLoads != 2 || snowRateLoads != 1
+			    || roomTemperatureLoads != 1 || outdoorBranchIndex < 0)
+			{
+				Mod.Warning(
+					$"Could not patch SteadyEnvironmentEffects safely: " +
+					$"outdoorMeltLoads={outdoorMeltLoads}, snowRateLoads={snowRateLoads}, " +
+					$"roomTemperatureLoads={roomTemperatureLoads}, " +
+					$"outdoorBranch={(outdoorBranchIndex >= 0 ? "found" : "missing")}.");
+				return codes;
+			}
+
+			var result = new List<CodeInstruction>(codes.Count + 8);
+			for (var i = 0; i < codes.Count; i++)
+			{
+				var code = codes[i];
+
+				if (code.LoadsField(OutdoorMeltAmountField))
+				{
+					// Existing ldarg.0 leaves the SteadyEnvironmentEffects instance on the stack.
+					var loadCell = new CodeInstruction(code)
+					{
+						opcode = OpCodes.Ldarg_1,
+						operand = null
+					};
+					result.Add(loadCell);
+					result.Add(new CodeInstruction(OpCodes.Call, CellOutdoorMeltAmountMethod));
+					continue;
+				}
+
+				if (code.LoadsField(SnowRateField))
+				{
+					// Keep vanilla snow handling, but suppress snowfall on a warm partial-roof cell.
+					var loadCell = new CodeInstruction(code)
+					{
+						opcode = OpCodes.Ldarg_1,
+						operand = null
+					};
+					result.Add(loadCell);
+					result.Add(new CodeInstruction(OpCodes.Call, CellSnowRateMethod));
+					continue;
+				}
+
+				if (code.Calls(RoomTemperatureGetter))
+				{
+					// Existing ldloc.0 leaves Room on the stack; append the current cell.
+					var loadCell = new CodeInstruction(code)
+					{
+						opcode = OpCodes.Ldarg_1,
+						operand = null
+					};
+					result.Add(loadCell);
+					result.Add(new CodeInstruction(OpCodes.Call, CellTemperatureMethod));
+					continue;
+				}
+
+				result.Add(code);
+				if (i == outdoorBranchIndex)
+				{
+					// Vanilla: room == null || room.UsesOutdoorTemperature
+					// Grid mod: also treat an unroofed cell as weather-exposed, even if its Room is indoor.
+					result.Add(new CodeInstruction(OpCodes.Ldloc_1));
+					result.Add(new CodeInstruction(OpCodes.Ldc_I4_0));
+					result.Add(new CodeInstruction(OpCodes.Ceq));
+					result.Add(new CodeInstruction(OpCodes.Or));
+				}
+			}
+
+			return result;
+		}
+
+		private static int FindOutdoorBranchOr(IReadOnlyList<CodeInstruction> codes)
+		{
+			for (var i = 4; i < codes.Count - 1; i++)
+			{
+				if (codes[i].opcode == OpCodes.Or
+				    && codes[i - 1].opcode == OpCodes.Ldloc_3
+				    && codes[i - 2].opcode == OpCodes.Ceq
+				    && codes[i + 1].opcode.FlowControl == FlowControl.Cond_Branch)
+				{
+					return i;
+				}
+			}
+
+			return -1;
+		}
+
+		private static float CellOutdoorMeltAmount(SteadyEnvironmentEffects instance, IntVec3 cell)
+		{
+			var map = MapFieldRef(instance);
+			var room = cell.GetRoom(map);
+
+			// The expanded branch lets weather reach partial-roof indoor cells. Their melt is handled
+			// once by the original indoor block below, so suppress the outdoor melt copy here.
+			if (room != null && !room.UsesOutdoorTemperature)
+			{
+				return 0f;
+			}
+
+			return MeltAmountAt(TemperatureGrid.GetTemperature(map, cell));
+		}
+
+		private static float CellSnowRate(SteadyEnvironmentEffects instance, IntVec3 cell)
+		{
+			var map = MapFieldRef(instance);
+			var room = cell.GetRoom(map);
+			if (room != null && !room.UsesOutdoorTemperature
+			    && TemperatureGrid.GetTemperature(map, cell) > 0f)
+			{
+				return 0f;
+			}
+
+			return SnowRateFieldRef(instance);
+		}
+
+		private static float CellTemperature(Room room, IntVec3 cell)
+		{
+			var map = room?.Map;
+			return map == null ? 21f : TemperatureGrid.GetTemperature(map, cell);
+		}
+
+		private static float MeltAmountAt(float temperature)
+		{
+			if (temperature < 0f)
+			{
+				return 0f;
+			}
+
+			return temperature < 10f
+				? temperature * temperature * 0.0058f * 0.1f
+				: temperature * 0.0058f;
 		}
 	}
 

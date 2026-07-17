@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -10,7 +11,7 @@ namespace GridCellTemperature.Core
 {
 	public class TemperatureGrid : IExposable
 	{
-		public static readonly Dictionary<int, TemperatureGrid> temperatureGrids = [];
+		public static readonly ConcurrentDictionary<int, TemperatureGrid> temperatureGrids = new();
 
 		internal static int MainThreadId = -1;
 
@@ -157,7 +158,7 @@ namespace GridCellTemperature.Core
 			_wallThermalCoeffs = new float?[num];
 			_pushHeatGrid = new float[num];
 
-			temperatureGrids.SetOrAdd(map.uniqueID, this);
+			temperatureGrids[map.uniqueID] = this;
 
 			_resetTemperatureFlag = true;
 		}
