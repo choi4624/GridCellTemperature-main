@@ -8,15 +8,17 @@ RimWorld의 방 단위 온도 대신 맵의 각 셀에 온도를 저장하고, �
 
 ## 코드 탐색 시작점
 
-- [`GridCellTemperature/Access/HarmonyPatches.cs`](GridCellTemperature/Access/HarmonyPatches.cs):
-  RimWorld/Harmony 진입점, 60틱 스케줄, 패치 영역 인덱스
-- [`GridCellTemperature/Core/TemperatureAreas.cs`](GridCellTemperature/Core/TemperatureAreas.cs):
-  셀 온도 상태·조회·시뮬레이션·확산 영역 인덱스
-- [`GridCellTemperature/Core/ThermalBuildingAreas.cs`](GridCellTemperature/Core/ThermalBuildingAreas.cs):
-  열 건물 해석·적용·등록 영역 인덱스
+- `[GridCellTemperature/Access/HarmonyPatches.cs](GridCellTemperature/Access/HarmonyPatches.cs)`:
+RimWorld/Harmony 진입점, 60틱 스케줄, 패치 영역 인덱스
+- `[GridCellTemperature/Core/TemperatureAreas.cs](GridCellTemperature/Core/TemperatureAreas.cs)`:
+셀 온도 상태·조회·시뮬레이션·확산 영역 인덱스
+- `[GridCellTemperature/Core/ThermalBuildingAreas.cs](GridCellTemperature/Core/ThermalBuildingAreas.cs)`:
+열 건물 해석·적용·등록 영역 인덱스
 - `GridCellTemperature/Access/Patches/`: 실제 Harmony 패치
 - `GridCellTemperature/Core/Temperature/`: `TemperatureGrid` partial 구현
 - `GridCellTemperature/Core/ThermalBuildings/`: 열 건물 구현
+
+
 
 ## 1단계: 간략화된 전체 동작
 
@@ -27,12 +29,24 @@ RimWorld의 방 단위 온도 대신 맵의 각 셀에 온도를 저장하고, �
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Game as RimWorld
-    participant Harmony as Harmony 진입점
-    participant Buildings as 열 건물 계층
-    participant Grid as 셀 온도 그리드
-    participant Workers as 병렬 워커
-    participant UI as 온도 조회·오버레이
+
+    box rgb(235, 245, 255) 게임 연동 영역
+        actor Game as RimWorld
+        participant Harmony as Harmony 진입점
+    end
+
+    box rgb(240, 250, 240) 메인 스레드 코어 영역
+        participant Buildings as 열 건물 계층
+        participant Grid as 셀 온도 그리드
+    end
+
+    box rgb(255, 240, 235) 백그라운드·멀티스레드 영역
+        participant Workers as 셀·방 병렬 워커
+    end
+
+    box rgb(248, 240, 255) 조회·표시 영역
+        participant UI as 온도 조회·오버레이
+    end
 
     Game->>Harmony: 맵 생성·로드
     Harmony->>Grid: 그리드 생성·온도 복원
@@ -42,7 +56,7 @@ sequenceDiagram
     loop 60게임 틱마다
         Game->>Harmony: WorldTick
         Harmony->>Grid: 시뮬레이션 시작
-        Grid->>Grid: 메인 스레드 준비
+        Grid->>Grid: 방·벤트·대기 쓰기 준비
         Grid->>Workers: 셀 확산·방 평균 계산
         Workers-->>Grid: 다음 온도 상태 완성
         Grid-->>UI: 온도 캐시·오버레이 갱신
@@ -57,6 +71,10 @@ sequenceDiagram
     Harmony->>Grid: 그리드 제거
 ```
 
+
+
+
+
 ### 핵심 경계
 
 - **메인 스레드:** 맵/방 상태 스냅샷, 환풍구 링크 재구성, 대기 중인 쓰기 반영
@@ -65,6 +83,8 @@ sequenceDiagram
 - **쓰기 안전성:** 계산 중 들어온 `PushHeat`와 방 온도 쓰기는 대기 큐에 저장되어 다음 준비 단계에서 반영
 - **YaOpt 호환성:** 방 온도 getter는 워커 스레드에서도 호출될 수 있으므로 조회 캐시와 잠금 경계를 유지
 
+
+
 ## 2단계: 메서드 수준 동작
 
 아래는 현재 코드의 실제 호출 순서입니다. `RunTemperatureSimulation()`은 이전 계산이 끝나지 않았으면
@@ -72,21 +92,46 @@ sequenceDiagram
 하나의 `Task.Run` 안에서 등록된 맵을 순회합니다. 맵 사이를 별도 Task로 병렬화하지는 않으며,
 각 맵 내부의 셀과 방 그룹 계산을 `Parallel.For` / `Parallel.ForEach`로 병렬화합니다.
 
+다이어그램의 영역은 다음 책임을 뜻합니다.
+
+1. **게임 연동:** RimWorld 이벤트를 모드의 호출 가능한 진입점으로 변환
+2. **메인 스레드 오케스트레이션:** 실행 주기 보호, 맵 상태 스냅샷, 대기 쓰기 반영
+3. **열 건물·환풍구 위상:** 열원 주입, 환풍구 연결과 병합 방 관계 구성
+4. **백그라운드·병렬 계산:** 열 입력 반영, 셀 확산, 방 평균, 실외 저장소 계산
+5. **결과 공개·표시:** 읽기 캐시 무효화와 오버레이 색상 갱신 예약
+
 ```mermaid
 sequenceDiagram
     autonumber
-    actor World as World.WorldTick
-    participant Patch as World_WorldTick.Postfix
-    participant Entry as HarmonyPatches
-    participant Life as TemperatureGrid.Lifecycle
-    participant Sim as TemperatureGrid.Simulation
-    participant Thermal as ThermalBuildingUtil
-    participant Vent as TemperatureGrid.Vents
-    participant Diffusion as TemperatureGrid.Diffusion
-    participant Rooms as TemperatureGrid.Rooms
-    participant Outdoor as TemperatureGrid.Outdoor
-    participant Query as TemperatureGrid.Query
-    participant Drawer as TemperatureCellBoolDrawer
+
+    box rgb(235, 245, 255) ① 게임 연동 · Access
+        actor World as World.WorldTick
+        participant Patch as World_WorldTick.Postfix
+        participant Entry as HarmonyPatches
+    end
+
+    box rgb(240, 250, 240) ② 메인 스레드 오케스트레이션 · Lifecycle / Simulation
+        participant Life as RunTemperatureSimulation
+        participant Pre as PreSimulationTick
+    end
+
+    box rgb(255, 250, 225) ③ 열 건물·환풍구 위상 · ThermalBuildings / Vents
+        participant Thermal as ThermalBuildingUtil
+        participant Vent as TemperatureGrid.Vents
+    end
+
+    box rgb(255, 235, 230) ④ 백그라운드 Task·병렬 워커 · Simulation / Diffusion / Rooms / Outdoor
+        participant AsyncLife as AsyncTemperatureSimulation
+        participant Async as AsyncSimulationTick
+        participant Diffusion as TemperatureGrid.Diffusion
+        participant Rooms as TemperatureGrid.Rooms
+        participant Outdoor as TemperatureGrid.Outdoor
+    end
+
+    box rgb(248, 240, 255) ⑤ 결과 공개·표시 · Query / Drawer
+        participant Query as TemperatureGrid.Query
+        participant Drawer as TemperatureCellBoolDrawer
+    end
 
     World->>Patch: Postfix(World)
     Patch->>Entry: OnWorldTick()
@@ -104,51 +149,56 @@ sequenceDiagram
             Life->>Life: _isRunningSimulation = true
 
             loop 등록된 각 TemperatureGrid (메인 스레드)
-                Life->>Sim: PreSimulationTick()
-                Sim->>Sim: 방·실외 셀 소속 스냅샷
-                Sim->>Vent: RebuildVentLinks()
+                Life->>Pre: PreSimulationTick()
+                Pre->>Pre: 방·실외 셀 소속 스냅샷
+                Pre->>Vent: RebuildVentLinks()
                 Vent->>Vent: TryBuildVentLink()
                 Vent->>Vent: ClassifyEndpoint()
                 Vent->>Vent: UnionRooms() / FindRoot()
-                Sim->>Vent: ApplyOutdoorOutdoorVentTransfers()
-                Sim->>Sim: _pushHeatWaitQueue 반영
-                Sim->>Thermal: ApplyThermalSources(grid)
-                Thermal->>Sim: grid.PushHeat(...)
-                Sim->>Sim: _roomTemperaturesWaitQueue 반영
+                Pre->>Vent: ApplyOutdoorOutdoorVentTransfers()
+                Pre->>Pre: _pushHeatWaitQueue 반영
+                Pre->>Thermal: ApplyThermalSources(grid)
+                Thermal->>Pre: grid.PushHeat(...)
+                Pre->>Pre: _roomTemperaturesWaitQueue 반영
+                Pre-->>Life: 준비 완료
             end
 
-            Life-)Life: Task.Run(AsyncTemperatureSimulation)
-            Note over Life,Drawer: 아래 단계는 백그라운드 Task에서 실행
+            Life-)AsyncLife: Task.Run(AsyncTemperatureSimulation)
+            Note over AsyncLife,Outdoor: 빨간 박스 전체가 메인 스레드 밖에서 실행됨
 
             loop 등록된 각 TemperatureGrid (순차 호출)
-                Life->>Sim: AsyncSimulationTick()
-                Sim->>Sim: _dataLock = true
+                AsyncLife->>Async: AsyncSimulationTick()
+                Async->>Async: _dataLock = true
 
-                Sim->>Sim: Parallel.For(_pushHeatGrid)
-                Note over Sim: 열 입력 배열을 병렬 반영한 뒤 다음 패스로 진행
-                Sim->>Diffusion: Parallel.For → NextCellTemperature()
+                Async->>Async: Parallel.For(_pushHeatGrid)
+                Note over Async: 워커들이 열 입력 배열을 병렬 반영
+                Async->>Diffusion: Parallel.For → NextCellTemperature()
                 Diffusion->>Diffusion: GetCellInfo() × 4방향
 
-                Sim->>Rooms: BuildVentMergedRoomGroups()
+                Async->>Rooms: BuildVentMergedRoomGroups()
                 Rooms->>Vent: FindRoot(roomId)
 
-                Sim->>Sim: Parallel.ForEach(roomGroups)
-                Sim->>Sim: 실외 누출·셀 온도 보정·방 평균 갱신
-                Sim->>Sim: ventLeakedHeat 집계
+                Async->>Async: Parallel.ForEach(roomGroups)
+                Async->>Async: 실외 누출·셀 온도 보정·방 평균 갱신
+                Async->>Async: ventLeakedHeat 집계
 
-                Sim->>Sim: _currentIndex 전환
-                Sim->>Outdoor: AbsorbOutdoorCellHeat(ventLeakedHeat)
+                Async->>Async: _currentIndex 전환
+                Async->>Outdoor: AbsorbOutdoorCellHeat(ventLeakedHeat)
                 Outdoor->>Outdoor: 실외 셀 열 흡수·오프셋 복구
-                Sim->>Sim: _dataLock = false
-                Sim->>Query: InvalidateRoomTemperatureReadCache()
-                Sim->>Drawer: MarkTemperatureAsDirty()
-                Sim-->>Life: Task.CompletedTask
+                Async->>Async: _dataLock = false
+                Async->>Query: InvalidateRoomTemperatureReadCache()
+                Async->>Drawer: MarkTemperatureAsDirty()
+                Async-->>AsyncLife: Task.CompletedTask
             end
 
-            Life->>Life: _isRunningSimulation = false
+            AsyncLife->>AsyncLife: _isRunningSimulation = false
         end
     end
 ```
+
+
+
+
 
 ### 건물 상태가 그리드에 반영되는 경로
 
@@ -197,6 +247,10 @@ sequenceDiagram
     end
 ```
 
+
+
+
+
 ## 온도 읽기와 쓰기
 
 - `GenTemperature.TryGetTemperatureForCell` → `TemperatureGrid.GetTemperature`
@@ -205,6 +259,8 @@ sequenceDiagram
 - `Room.Temperature.set` → 즉시 반영하거나 계산 중이면 대기 큐
 - `GenTemperature.PushHeat` → 즉시 열 그리드에 반영하거나 계산 중이면 대기 큐
 - `SteadyEnvironmentEffects.DoCellSteadyEffects` → Transpiler로 눈·융해 온도 입력을 셀 온도로 변경
+
+
 
 ## 테스트 진입점
 
@@ -215,14 +271,3 @@ Harmony 패치는 게임 이벤트를 코어 API에 연결하는 어댑터입니
 - 주기와 무관하게 한 스텝 실행: `HarmonyPatches.RunScheduledSimulation()`
 - 코어 직접 실행: `TemperatureGrid.RunTemperatureSimulation()`
 - 열 건물 반영: `ThermalBuildingUtil.UpdateBuilding(building)`
-
-현재 `SimulationLogicTest` 프로젝트는 RimWorld/Harmony 없이 확산 수학만 검증하는 독립 테스트
-하네스입니다. 실제 모드 생명주기를 검증하려면 RimWorld 타입을 참조하는 별도 통합 테스트가 필요합니다.
-
-## 수동 확인 항목
-
-- YaOpt 활성 상태에서 워커 스레드 온도 조회 예외가 없는지
-- 부분 지붕과 지붕 없는 실내 셀에서 눈 적설·융해가 셀 온도를 따르는지
-- 온도 오버레이 ON/OFF 및 메시 갱신
-- 냉난방기, 환풍구, 문, 진공 장벽의 상태 변화
-- 저장·불러오기와 맵 폐기 후 그리드 정리
