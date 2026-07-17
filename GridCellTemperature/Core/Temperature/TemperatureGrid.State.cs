@@ -1,0 +1,198 @@
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Threading;
+using UnityEngine;
+using Verse;
+
+namespace GridCellTemperature.Core
+{
+	// [EN] Holds all per-map state: backing arrays, caches, nested data types, the constructor,
+	// and simple derived properties. No simulation logic lives here; other partials read/write
+	// these fields. Constructed and mutated on the main thread; simulation partials access the
+	// arrays from worker threads while _dataLock guards queued mutations.
+	// [KR] 맵별 상태(배열, 캐시, 중첩 타입, 생성자, 파생 속성)를 보관합니다. 시뮬레이션 로직은 없으며
+	// 다른 partial 파일들이 이 필드들을 읽고 씁니다. 생성/변경은 메인 스레드에서 이루어지고,
+	// 워커 스레드는 배열을 직접 읽으며 _dataLock이 대기 큐 변경을 보호합니다.
+	public partial class TemperatureGrid : IExposable
+	{
+		public static readonly ConcurrentDictionary<int, TemperatureGrid> temperatureGrids = new();
+
+		internal static int MainThreadId = -1;
+
+		private readonly object _roomTempLock = new();
+
+		private readonly float[] _temperatures1;
+
+		private readonly float[] _temperatures2;
+
+		private readonly bool[] _airCellGrid;
+
+		private readonly bool[] _outdoorCellGrid;
+
+		private readonly float?[] _ventilationGrids;
+
+		private readonly float?[] _wallThermalCoeffs;
+
+		private readonly float[] _pushHeatGrid;
+
+		private readonly HashSet<Building> _thermalSourceBuildings = [];
+
+		private readonly HashSet<Building> _ventBuildings = [];
+
+		private readonly List<VentLink> _ventLinks = [];
+
+		private readonly Dictionary<int, int> _roomUnionParent = [];
+
+		private readonly HashSet<int> _outdoorLeakingRoomRoots = [];
+
+		private readonly Queue<(IntVec3 cell, float energy)> _pushHeatWaitQueue = [];
+
+		private int _currentIndex = 0;
+
+		private readonly Map _map;
+
+		private bool _dataLock = false;
+
+		private sealed class RoomTemperature
+		{
+			public float Temperature = 0;
+			public float TemperatureOffset = 0f;
+			public readonly List<IntVec3> Cells = [];
+			public bool IsValid = false;
+		}
+
+		private struct VentEndpoint
+		{
+			public IntVec3 Cell;
+			public int RoomId;
+			public bool IsOutdoor;
+			public bool IsValid;
+		}
+
+		private struct VentLink
+		{
+			public Building Building;
+			public VentEndpoint A;
+			public VentEndpoint B;
+			public float Multiplier;
+		}
+
+		private sealed class MergedRoomGroup
+		{
+			public float Temperature;
+			public float TemperatureOffset;
+			public readonly List<IntVec3> Cells = [];
+			public readonly List<int> MemberRoomIds = [];
+			public bool LeakToOutdoor;
+			public float OutdoorLeakMultiplier = 1f;
+			public int OutdoorVentCount = 0;
+		}
+
+		private readonly Dictionary<int, RoomTemperature> _roomTemperatures = [];
+
+		private readonly Queue<(int roomId, float temperature)> _roomTemperaturesWaitQueue = [];
+
+		private readonly Dictionary<int, float> _roomTempReadCache = [];
+
+		private int _roomTempReadCacheTick = -1;
+
+		private const float MaxTemperature = 1000f;
+		private const float MinTemperature = -273.15f;
+
+		private bool _resetTemperatureFlag = false;
+
+		private string _cachedOriginTemperatureString;
+
+		private float _cachedCellTemperatureStringForTemperature;
+		private string _cachedCellTemperatureString;
+
+		private string _cachedFinalTemperatureString;
+
+		private float _outdoorTemperatureOffset = 0f;
+		private int _indoorCellCount = 0;
+		private int _outdoorCellCount = 0;
+
+		private static bool _isRunningSimulation = false;
+		private static float _tickStart = 0f;
+		private static float _tickTime = 0f;
+
+		public Map Map
+		{
+			get { return _map; }
+		}
+
+		private float[] CurrentTemperatures
+		{
+			get
+			{
+				if (_currentIndex == 0)
+				{
+					return _temperatures1;
+				}
+				else
+				{
+					return _temperatures2;
+				}
+			}
+		}
+
+		private float[] NextTemperatures
+		{
+			get
+			{
+				if (_currentIndex == 0)
+				{
+					return _temperatures2;
+				}
+				else
+				{
+					return _temperatures1;
+				}
+			}
+		}
+		public TemperatureGrid(Map map)
+		{
+			if (MainThreadId < 0)
+			{
+				MainThreadId = Thread.CurrentThread.ManagedThreadId;
+			}
+
+			this._map = map;
+			var num = map.cellIndices.NumGridCells;
+			_temperatures1 = new float[num];
+			_temperatures2 = new float[num];
+			_airCellGrid = new bool[num];
+			_outdoorCellGrid = new bool[num];
+			_ventilationGrids = new float?[num];
+			_wallThermalCoeffs = new float?[num];
+			_pushHeatGrid = new float[num];
+
+			temperatureGrids[map.uniqueID] = this;
+
+			_resetTemperatureFlag = true;
+		}
+
+		public static TemperatureGrid GetTemperatureGrid(Map map)
+		{
+			if (map != null && temperatureGrids.TryGetValue(map.uniqueID, out var grid))
+			{
+				return grid;
+			}
+
+			return null;
+		}
+
+		public float BaseOutdoorTemperature => _map.mapTemperature.OutdoorTemp;
+
+		public float OutdoorTemperatureOffset => _outdoorTemperatureOffset;
+
+		public float EffectiveOutdoorTemperature => BaseOutdoorTemperature + _outdoorTemperatureOffset;
+
+		public float OutdoorThermalMass =>
+			Mathf.Max(1f, _outdoorCellCount * Settings.outdoorHeatCapacityPerCell.Value);
+
+		public int OutdoorCellCount => _outdoorCellCount;
+
+		public int IndoorCellCount => _indoorCellCount;
+	}
+}
