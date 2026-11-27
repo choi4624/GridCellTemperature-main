@@ -35,6 +35,7 @@ namespace GridCellTemperature.Access
 		{
 			ThermalBuildingUtil.UnregisterThermalSource(__instance, __state);
 			ThermalBuildingUtil.UnregisterVent(__instance, __state);
+			ThermalBuildingUtil.ForgetAppliedThermalState(__instance, __state);
 		}
 	}
 

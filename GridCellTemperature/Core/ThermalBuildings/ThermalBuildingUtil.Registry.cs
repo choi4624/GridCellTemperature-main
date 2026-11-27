@@ -30,27 +30,34 @@ namespace GridCellTemperature.Core
 					return;
 				}
 
-				TemperatureGrid.GetTemperatureGrid(building.Map)?.RegisterThermalSource(building);
+				TemperatureGrid.GridForThing(building)?.RegisterThermalSource(building);
 			}
 		}
 
 		public static void UnregisterThermalSource(Building building, Map map = null)
 		{
 			map ??= building?.Map;
-			TemperatureGrid.GetTemperatureGrid(map)?.UnregisterThermalSource(building);
+			TemperatureGrid.GridForThing(building, map)?.UnregisterThermalSource(building);
 		}
 
 		public static void UnregisterVent(Building building, Map map = null)
 		{
 			map ??= building?.Map;
-			TemperatureGrid.GetTemperatureGrid(map)?.UnregisterVent(building);
+			TemperatureGrid.GridForThing(building, map)?.UnregisterVent(building);
+		}
+
+		public static void ForgetAppliedThermalState(Building building, Map map = null)
+		{
+			map ??= building?.Map;
+			TemperatureGrid.GridForThing(building, map)?.ForgetAppliedThermalState(building);
 		}
 
 		/// <summary>
 		/// [EN] Re-applies thermal state for every artificial building on the map. Used after map
-		/// load and whenever mod settings change, since cached per-cell coefficients may be stale.
-		/// [KR] 맵의 모든 인공 건물에 대해 열 상태를 다시 적용합니다. 캐시된 셀별 계수가
-		/// 오래되었을 수 있으므로 맵 로드 후와 모드 설정 변경 시에 사용됩니다.
+		/// load, when mod settings change, and every 600 ticks. Buildings whose resolved state
+		/// has not changed do not rewrite cell coefficients.
+		/// [KR] 맵의 모든 인공 건물에 대해 열 상태를 다시 적용합니다. 맵 로드 후, 모드 설정 변경 시,
+		/// 그리고 600틱마다 사용됩니다. 해석 결과가 그대로인 건물은 셀 계수를 다시 쓰지 않습니다.
 		/// </summary>
 		public static void RefreshAllBuildings(Map map)
 		{
@@ -59,6 +66,25 @@ namespace GridCellTemperature.Core
 				return;
 			}
 
+			if (!LogicalFloorsBridge.UsePerFloorTemperature(map))
+			{
+				RefreshListedBuildings(map);
+				return;
+			}
+
+			var floors = LogicalFloorsBridge.FloorsOf(map);
+			for (var i = 0; i < floors.Length; i++)
+			{
+				using (LogicalFloorsBridge.Enter(map, floors[i]))
+				using (LogicalFloorsBridge.UseFloorFields(map, floors[i]))
+				{
+					RefreshListedBuildings(map);
+				}
+			}
+		}
+
+		private static void RefreshListedBuildings(Map map)
+		{
 			foreach (var thing in map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial))
 			{
 				if (thing is not Building building)

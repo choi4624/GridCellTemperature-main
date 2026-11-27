@@ -1,3 +1,4 @@
+using System;
 using GridCellTemperature.Defs;
 using RimWorld;
 using Verse;
@@ -44,7 +45,7 @@ namespace GridCellTemperature.Core
 				return true;
 			}
 
-			if (building is Building_Vent)
+			if (IsVentLike(building))
 			{
 				profile = new ResolvedThermalProfile(
 					ThermalBuildingRole.Ventilation,
@@ -125,11 +126,71 @@ namespace GridCellTemperature.Core
 		}
 
 		/// <summary>
+		/// Vanilla vents, subclasses, PlaceWorker_Vent copies, and modded through-wall vents
+		/// that keep the vent shape under their own class name.
+		/// </summary>
+		private static bool IsVentLike(Building building)
+		{
+			if (building is Building_Vent)
+			{
+				return true;
+			}
+
+			var def = building.def;
+			if (def == null)
+			{
+				return false;
+			}
+
+			if (HasVentPlaceWorker(def))
+			{
+				return true;
+			}
+
+			if (def.passability != Traversability.Impassable
+			    || !def.blockWind
+			    || def.building?.canPlaceOverWall != true)
+			{
+				return false;
+			}
+
+			if (building is Building_Cooler || building.GetComp<CompTempControl>() != null)
+			{
+				return false;
+			}
+
+			return NameLooksLikeVent(def.defName) || NameLooksLikeVent(def.thingClass?.Name);
+		}
+
+		private static bool HasVentPlaceWorker(ThingDef def)
+		{
+			var workers = def.placeWorkers;
+			if (workers == null)
+			{
+				return false;
+			}
+
+			for (var i = 0; i < workers.Count; i++)
+			{
+				var worker = workers[i];
+				if (worker != null && typeof(PlaceWorker_Vent).IsAssignableFrom(worker))
+				{
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		private static bool NameLooksLikeVent(string name) =>
+			!string.IsNullOrEmpty(name) && name.IndexOf("Vent", StringComparison.Ordinal) >= 0;
+
+		/// <summary>
 		/// Buildings that thermally bridge both sides of a wall tile (vents, coolers, over-wall variants).
 		/// </summary>
 		private static bool IsThroughWallThermalBuilding(Building building)
 		{
-			if (building is Building_Vent or Building_Cooler)
+			if (IsVentLike(building) || building is Building_Cooler)
 			{
 				return true;
 			}

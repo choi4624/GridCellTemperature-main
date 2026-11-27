@@ -5,10 +5,12 @@
   - Used when AppData has no saved value for a key (fresh install / missing key).
   - "Reset to defaults" in the settings menu also restores these values.
   - Saved player settings in AppData override these.
+  - Kept outside Defs/ so RimWorld does not load this as a Def.
   Fallback copies also exist in SettingsDefaultsData.cs if this file fails to load.
 -->
 <SettingsDefaultsData>
   <viewSimTickTime>false</viewSimTickTime>
+  <simulationPeriodTicks>60</simulationPeriodTicks>
   <baseHeatTransferCoefficient>3</baseHeatTransferCoefficient>
   <airDiffusivity>1</airDiffusivity>
   <wallDiffusivity>0.2</wallDiffusivity>

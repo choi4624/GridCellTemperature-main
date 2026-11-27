@@ -28,8 +28,13 @@ namespace GridCellTemperature.Access
 	/// </summary>
 	public static class HarmonyPatches
 	{
-		/// <summary>Matches <see cref="World_WorldTick"/> cadence: every 60 game ticks, offset 17.</summary>
+		/// <summary>Default <see cref="World_WorldTick"/> cadence: every 60 game ticks, offset 17.</summary>
 		public const int SimulationPeriodTicks = 60;
+
+		/// <summary>Experimental alternatives exposed in mod settings. Heat moves less often, not farther.</summary>
+		public const int SimulationPeriodTicksSlow = 120;
+
+		public const int SimulationPeriodTicksSlower = 180;
 
 		/// <summary>Phase offset applied with <see cref="SimulationPeriodTicks"/> on WorldTick.</summary>
 		public const int SimulationTickOffset = 17;
@@ -55,6 +60,7 @@ namespace GridCellTemperature.Access
 			}
 
 			Scribe_Deep.Look(ref grid, "TemperatureGrid", map);
+			TemperatureGrid.ExposeLogicalFloors(map);
 		}
 
 		/// <summary>
@@ -69,7 +75,15 @@ namespace GridCellTemperature.Access
 				return;
 			}
 
-			grid.OnFinalizeInit();
+			if (LogicalFloorsBridge.UsePerFloorTemperature(map))
+			{
+				grid.FinalizeLogicalFloors();
+			}
+			else
+			{
+				grid.OnFinalizeInit();
+			}
+
 			ThermalBuildingUtil.RefreshAllBuildings(map);
 		}
 
@@ -77,8 +91,7 @@ namespace GridCellTemperature.Access
 		/// EN: Map.Dispose — drop the grid from the static registry.
 		/// KR: Map.Dispose — static 레지스트리에서 그리드 제거.
 		/// </summary>
-		public static void OnMapDisposed(Map map) =>
-			TemperatureGrid.temperatureGrids.TryRemove(map.uniqueID, out _);
+		public static void OnMapDisposed(Map map) => TemperatureGrid.DisposeMap(map.uniqueID);
 
 		/// <summary>
 		/// EN: World.WorldTick hook body — runs a simulation step on the same 60-tick cadence as
@@ -86,12 +99,44 @@ namespace GridCellTemperature.Access
 		/// KR: World.WorldTick 훅 본문 — 실게임과 같은 60틱 주기로 시뮬레이션 한 스텝을 돌립니다.
 		/// <c>Find.TickManager</c>를 진행시키는 테스트에서 호출해도 됩니다.
 		/// </summary>
+		/// <summary>
+		/// 60, 120, or 180. Other saved values snap to the nearest experimental step.
+		/// </summary>
+		public static int ActiveSimulationPeriodTicks()
+		{
+			var value = GridCellTemperature.Settings.simulationPeriodTicks.Value;
+			if (value >= 150)
+			{
+				return SimulationPeriodTicksSlower;
+			}
+
+			if (value >= 90)
+			{
+				return SimulationPeriodTicksSlow;
+			}
+
+			return SimulationPeriodTicks;
+		}
+
 		public static void OnWorldTick()
 		{
-			if ((Find.TickManager.TicksGame + SimulationTickOffset) % SimulationPeriodTicks == 0)
+			var period = ActiveSimulationPeriodTicks();
+			var phase = Find.TickManager.TicksGame + SimulationTickOffset;
+			if (phase % period != 0)
 			{
-				RunScheduledSimulation();
+				return;
 			}
+
+			// Once every 10 simulation steps, so 120/180 stay aligned with the grid update.
+			if ((phase / period) % 10 == 0)
+			{
+				foreach (var grid in TemperatureGrid.temperatureGrids.Values)
+				{
+					ThermalBuildingUtil.RefreshAllBuildings(grid.Map);
+				}
+			}
+
+			RunScheduledSimulation();
 		}
 
 		/// <summary>
@@ -102,7 +147,7 @@ namespace GridCellTemperature.Access
 		/// </summary>
 		public static bool TryRunScheduledSimulation()
 		{
-			if ((Find.TickManager.TicksGame + SimulationTickOffset) % SimulationPeriodTicks != 0)
+			if ((Find.TickManager.TicksGame + SimulationTickOffset) % ActiveSimulationPeriodTicks() != 0)
 			{
 				return false;
 			}

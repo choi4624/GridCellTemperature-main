@@ -44,22 +44,41 @@ namespace GridCellTemperature.Core
 				cellIsWall = !_airCellGrid[index.Value];
 			}
 
-			var roofDef = roofGrid.RoofAt(index.Value);
-
 			float roofWeight;
 			// Outdoor air returns to the global outdoor reservoir via AbsorbOutdoorCellHeat.
 			// Applying sky diffusivity here would discard local heat dumps before they can be absorbed.
+			// _hasFloorSnapshot is set only for a Logical Floors tick. Otherwise RoofAt is read live,
+			// which is the original single-floor path.
+			// _hasFloorSnapshot은 Logical Floors 틱에서만 켜집니다. 그 외에는 기존처럼 RoofAt을 바로 읽습니다.
 			if (_outdoorCellGrid[index.Value])
 			{
 				roofWeight = 0f;
 			}
-			else if (roofDef == null)
-			{
-				roofWeight = Settings.skyDiffusivity.Value;
-			}
 			else
 			{
-				roofWeight = roofDef.isThickRoof ? Settings.thickRoofDiffusivity.Value : Settings.roofDiffusivity.Value;
+				var openSky = false;
+				var thickRoof = false;
+				if (_hasFloorSnapshot)
+				{
+					var kind = _roofKinds[index.Value];
+					openSky = kind == 0;
+					thickRoof = kind == 2;
+				}
+				else
+				{
+					var roofDef = roofGrid.RoofAt(index.Value);
+					openSky = roofDef == null;
+					thickRoof = roofDef != null && roofDef.isThickRoof;
+				}
+
+				if (openSky)
+				{
+					roofWeight = Settings.skyDiffusivity.Value;
+				}
+				else
+				{
+					roofWeight = thickRoof ? Settings.thickRoofDiffusivity.Value : Settings.roofDiffusivity.Value;
+				}
 			}
 
 			if (cellIsWall)

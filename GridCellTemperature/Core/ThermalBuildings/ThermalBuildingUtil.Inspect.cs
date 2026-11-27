@@ -50,7 +50,7 @@ namespace GridCellTemperature.Core
 					return "GridCellTemperature.ThermalVentInactive".Translate();
 				}
 
-				var grid = TemperatureGrid.GetTemperatureGrid(building.Map);
+				var grid = TemperatureGrid.GridForThing(building);
 				var info = grid?.GetVentLinkInspectInfo(building);
 				if (info != null)
 				{

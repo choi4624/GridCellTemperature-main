@@ -26,6 +26,11 @@ namespace GridCellTemperature.Core
 		/// </summary>
 		protected void PreSimulationTick()
 		{
+			if (!_holdFloorSnapshot)
+			{
+				ClearFloorSnapshot();
+			}
+
 			var mapSizeX = _map.Size.x;
 
 			foreach (var (roomId, roomTemperature) in _roomTemperatures)
@@ -111,7 +116,7 @@ namespace GridCellTemperature.Core
 
 			var prev = CurrentTemperatures;
 			var next = NextTemperatures;
-			var outdoorTemperature = EffectiveOutdoorTemperature;
+			var outdoorTemperature = _hasFloorSnapshot ? _capturedOutdoorTemp : EffectiveOutdoorTemperature;
 			var baseOutdoorTemperature = _map.mapTemperature.OutdoorTemp;
 			var roofGrid = _map.roofGrid;
 

@@ -64,9 +64,8 @@ namespace GridCellTemperature.Access
 					: -compTempControl.Props.energyPerSecond;
 				var exhaustMultiplier = ext?.heatingPerSecond > 0f ? ext.heatingPerSecond / coolPerSecond : 1.25f;
 				var energy = coolPerSecond * 4.1666665f;
-				var grid = TemperatureGrid.GetTemperatureGrid(map);
-				grid.PushHeat(intVec, -energy);
-				grid.PushHeat(intVec2, energy * exhaustMultiplier);
+				TemperatureGrid.PushHeatFrom(__instance, intVec, -energy);
+				TemperatureGrid.PushHeatFrom(__instance, intVec2, energy * exhaustMultiplier);
 
 				compPowerTrader.PowerOutput = 0f - compPowerTrader.Props.PowerConsumption;
 			}
@@ -141,7 +140,7 @@ namespace GridCellTemperature.Access
 				CompProperties_Power props = compPowerTrader.Props;
 				if (shouldOperate)
 				{
-					TemperatureGrid.PushHeat(map, __instance.Position, energy);
+					TemperatureGrid.PushHeatFrom(__instance, __instance.Position, energy);
 					compPowerTrader.PowerOutput = 0f - props.PowerConsumption;
 				}
 				else

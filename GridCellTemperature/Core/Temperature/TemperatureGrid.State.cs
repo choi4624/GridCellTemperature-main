@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
+using GridCellTemperature.Defs;
 using UnityEngine;
 using Verse;
 
@@ -96,6 +97,28 @@ namespace GridCellTemperature.Core
 
 		private int _roomTempReadCacheTick = -1;
 
+		private readonly Dictionary<int, ThermalApplyStamp> _thermalApplyStamps = [];
+
+		private struct ThermalApplyStamp
+		{
+			public bool Participates;
+			public ThermalBuildingRole Role;
+			public float Coeff;
+			public byte State;
+			public int X;
+			public int Z;
+			public byte Rot;
+
+			public bool Same(ThermalApplyStamp other) =>
+				Participates == other.Participates
+				&& Role == other.Role
+				&& State == other.State
+				&& X == other.X
+				&& Z == other.Z
+				&& Rot == other.Rot
+				&& Coeff == other.Coeff;
+		}
+
 		private const float MaxTemperature = 1000f;
 		private const float MinTemperature = -273.15f;
 
@@ -150,7 +173,11 @@ namespace GridCellTemperature.Core
 				}
 			}
 		}
-		public TemperatureGrid(Map map)
+		public TemperatureGrid(Map map) : this(map, 0, true)
+		{
+		}
+
+		private TemperatureGrid(Map map, int floor, bool registerPrimary)
 		{
 			if (MainThreadId < 0)
 			{
@@ -167,19 +194,33 @@ namespace GridCellTemperature.Core
 			_wallThermalCoeffs = new float?[num];
 			_pushHeatGrid = new float[num];
 
-			temperatureGrids[map.uniqueID] = this;
-
-			_resetTemperatureFlag = true;
+			if (registerPrimary)
+			{
+				temperatureGrids[map.uniqueID] = this;
+				_resetTemperatureFlag = true;
+			}
+			else
+			{
+				floorTemperatureGrids[FloorKey(map.uniqueID, floor)] = this;
+			}
 		}
 
 		public static TemperatureGrid GetTemperatureGrid(Map map)
 		{
-			if (map != null && temperatureGrids.TryGetValue(map.uniqueID, out var grid))
+			if (map == null || !temperatureGrids.TryGetValue(map.uniqueID, out var primary))
 			{
-				return grid;
+				return null;
 			}
 
-			return null;
+			// No Logical Floors, or this map is still ground only: the original one-grid lookup.
+			// Logical Floors가 없거나 이 맵이 아직 지상뿐이면 기존 단일 그리드를 그대로 반환합니다.
+			if (!LogicalFloorsBridge.UsePerFloorTemperature(map))
+			{
+				return primary;
+			}
+
+			var floor = LogicalFloorsBridge.ResolveFloor(map);
+			return floor == 0 ? primary : GetOrCreateFloor(map, floor);
 		}
 
 		public float BaseOutdoorTemperature => _map.mapTemperature.OutdoorTemp;
@@ -194,5 +235,40 @@ namespace GridCellTemperature.Core
 		public int OutdoorCellCount => _outdoorCellCount;
 
 		public int IndoorCellCount => _indoorCellCount;
+
+		/// <summary>
+		/// Returns true when the building's resolved thermal state differs from the last apply.
+		/// The 600-tick refresh uses this to skip cell rewrites.
+		/// </summary>
+		internal bool MarkAppliedThermalState(Building building, bool participates, ResolvedThermalProfile profile, byte state)
+		{
+			var stamp = new ThermalApplyStamp
+			{
+				Participates = participates,
+				Role = participates ? profile.Role : default,
+				Coeff = participates ? profile.ThermalExchangeCoeff : 0f,
+				State = state,
+				X = building.Position.x,
+				Z = building.Position.z,
+				Rot = (byte)building.Rotation.AsInt,
+			};
+
+			var id = building.thingIDNumber;
+			if (_thermalApplyStamps.TryGetValue(id, out var previous) && previous.Same(stamp))
+			{
+				return false;
+			}
+
+			_thermalApplyStamps[id] = stamp;
+			return true;
+		}
+
+		internal void ForgetAppliedThermalState(Building building)
+		{
+			if (building != null)
+			{
+				_thermalApplyStamps.Remove(building.thingIDNumber);
+			}
+		}
 	}
 }

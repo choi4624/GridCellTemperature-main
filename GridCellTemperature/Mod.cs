@@ -53,6 +53,9 @@ namespace GridCellTemperature
 			listingSettings.CheckboxLabeled(
 				"GridCellTemperature.SettingsViewSimTickTime".Translate(),
 				ref Settings.viewSimTickTime.Value);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsSimulationPeriod".Translate(),
+				ref Settings.simulationPeriodTicks.Value, 60, 180, 60);
 
 			listingSettings.SliderLabeled(
 				"GridCellTemperature.SettingsBaseHeatTransfer".Translate(),
@@ -98,7 +101,7 @@ namespace GridCellTemperature
 				ref Settings.doorExchangeCoeff.Value, 0f, Settings.MaxDoorExchangeCoeff, 0.001f);
 			listingSettings.SliderLabeled(
 				"GridCellTemperature.SettingsVentExchangeCoeff".Translate(),
-				ref Settings.ventExchangeCoeff.Value, 0f, Settings.MaxBuildingExchangeCoeff, 0.001f);
+				ref Settings.ventExchangeCoeff.Value, 0f, Settings.MaxVentExchangeCoeff, 0.001f);
 			listingSettings.SliderLabeled(
 				"GridCellTemperature.SettingsVacuumPassableExchangeCoeff".Translate(),
 				ref Settings.vacuumPassableExchangeCoeff.Value, 0f, Settings.MaxBuildingExchangeCoeff, 0.001f);

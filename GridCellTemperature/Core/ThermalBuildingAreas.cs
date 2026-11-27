@@ -48,6 +48,7 @@ namespace GridCellTemperature.Core
 			public static readonly string RegisterThermalSource = nameof(ThermalBuildingUtil.RegisterThermalSource);
 			public static readonly string UnregisterThermalSource = nameof(ThermalBuildingUtil.UnregisterThermalSource);
 			public static readonly string UnregisterVent = nameof(ThermalBuildingUtil.UnregisterVent);
+			public static readonly string ForgetAppliedThermalState = nameof(ThermalBuildingUtil.ForgetAppliedThermalState);
 			public static readonly string RefreshAllBuildings = nameof(ThermalBuildingUtil.RefreshAllBuildings);
 		}
 

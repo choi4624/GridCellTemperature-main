@@ -26,13 +26,24 @@ namespace GridCellTemperature.Core
 				return;
 			}
 
-			var grid = TemperatureGrid.GetTemperatureGrid(building.Map);
+			var grid = TemperatureGrid.GridForThing(building);
 			if (grid == null)
 			{
 				return;
 			}
 
-			if (!ThermalBuildingResolver.TryResolveProfile(building, out var profile))
+			var participates = ThermalBuildingResolver.TryResolveProfile(building, out var profile);
+			if (!grid.MarkAppliedThermalState(building, participates, profile, ThermalApplyState(building, participates, profile)))
+			{
+				return;
+			}
+
+			if (!participates || profile.Role != ThermalBuildingRole.Ventilation)
+			{
+				grid.UnregisterVent(building);
+			}
+
+			if (!participates)
 			{
 				// This building doesn't participate (e.g. a plain wall). Another building may share
 				// the cell (over-wall cooler), so recompute instead of blindly clearing.
@@ -54,6 +65,21 @@ namespace GridCellTemperature.Core
 			{
 				ApplyCell(building, profile, grid, cell);
 			}
+		}
+
+		private static byte ThermalApplyState(Building building, bool participates, ResolvedThermalProfile profile)
+		{
+			if (!participates || !building.Spawned)
+			{
+				return 0;
+			}
+
+			if (building is Building_VacBarrier vacBarrier)
+			{
+				return vacBarrier.ExchangeVacuum ? (byte)1 : (byte)0;
+			}
+
+			return IsRegulatedThermalState(building, profile.Role) ? (byte)1 : (byte)0;
 		}
 
 		/// <summary>

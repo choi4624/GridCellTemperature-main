@@ -4,6 +4,7 @@
   <GridCellTemperature.SettingsCategory>Temperature Grid</GridCellTemperature.SettingsCategory>
   <GridCellTemperature.SettingsReset>Reset to defaults</GridCellTemperature.SettingsReset>
   <GridCellTemperature.SettingsViewSimTickTime>View simulation tick time</GridCellTemperature.SettingsViewSimTickTime>
+  <GridCellTemperature.SettingsSimulationPeriod>Experimental grid update interval (ticks)</GridCellTemperature.SettingsSimulationPeriod>
   <GridCellTemperature.SettingsBaseHeatTransfer>Base heat transfer coefficient</GridCellTemperature.SettingsBaseHeatTransfer>
   <GridCellTemperature.SettingsAirDiffusivity>Air-to-surface heat transfer</GridCellTemperature.SettingsAirDiffusivity>
   <GridCellTemperature.SettingsWallDiffusivity>Air-to-wall heat transfer</GridCellTemperature.SettingsWallDiffusivity>

@@ -92,7 +92,14 @@ namespace GridCellTemperature.Core
 
 			foreach (var (map, grid) in temperatureGrids)
 			{
-				grid.PreSimulationTick();
+				if (LogicalFloorsBridge.UsePerFloorTemperature(grid.Map))
+				{
+					PrepareLogicalFloorGrids(grid);
+				}
+				else
+				{
+					grid.PreSimulationTick();
+				}
 			}
 
 			Task.Run(AsyncTemperatureSimulation);
@@ -105,7 +112,14 @@ namespace GridCellTemperature.Core
 				List<Task> tasks = [];
 				foreach (var (map, grid) in temperatureGrids)
 				{
-					tasks.Add(grid.AsyncSimulationTick());
+					if (LogicalFloorsBridge.UsePerFloorTemperature(grid.Map))
+					{
+						RunLogicalFloorAsync(grid, tasks);
+					}
+					else
+					{
+						tasks.Add(grid.AsyncSimulationTick());
+					}
 				}
 
 				Task.WaitAll([.. tasks]);

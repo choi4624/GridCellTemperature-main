@@ -63,6 +63,19 @@ namespace GridCellTemperature.Access
 		private static readonly MethodInfo CellSnowRateMethod =
 			AccessTools.Method(typeof(SteadyEnvironmentEffects_DoCellSteadyEffects), nameof(CellSnowRate));
 
+		// One DoCellSteadyEffects call reads outdoor melt twice and snow once for the same cell.
+		// Prefix drops the cache on every call, so a room change is visible on the next cell.
+		private static int cachedMapId = int.MinValue;
+		private static int cachedCellIndex = -1;
+		private static bool cachedIsIndoor;
+		private static bool cachedTemperatureValid;
+		private static float cachedTemperature;
+
+		public static void Prefix()
+		{
+			cachedMapId = int.MinValue;
+		}
+
 		/// <summary>
 		/// EN: This is a raw IL transpiler and is inherently fragile. It locates its splice points
 		/// by counting expected field loads/property calls (outdoorMeltAmount, snowRate,
@@ -172,27 +185,52 @@ namespace GridCellTemperature.Access
 			return -1;
 		}
 
+		private static bool IsIndoorRoom(Map map, IntVec3 cell)
+		{
+			int mapId = map.uniqueID;
+			int index = CellIndicesUtility.CellToIndex(cell, map.Size.x);
+			if (cachedMapId != mapId || cachedCellIndex != index)
+			{
+				cachedMapId = mapId;
+				cachedCellIndex = index;
+				cachedTemperatureValid = false;
+				Room room = cell.GetRoom(map);
+				cachedIsIndoor = room != null && !room.UsesOutdoorTemperature;
+			}
+
+			return cachedIsIndoor;
+		}
+
+		private static float CachedCellTemperature(Map map, IntVec3 cell)
+		{
+			IsIndoorRoom(map, cell);
+			if (!cachedTemperatureValid)
+			{
+				cachedTemperature = TemperatureGrid.GetTemperature(map, cell);
+				cachedTemperatureValid = true;
+			}
+
+			return cachedTemperature;
+		}
+
 		private static float CellOutdoorMeltAmount(SteadyEnvironmentEffects instance, IntVec3 cell)
 		{
 			var map = MapFieldRef(instance);
-			var room = cell.GetRoom(map);
 
 			// The expanded branch lets weather reach partial-roof indoor cells. Their melt is handled
 			// once by the original indoor block below, so suppress the outdoor melt copy here.
-			if (room != null && !room.UsesOutdoorTemperature)
+			if (IsIndoorRoom(map, cell))
 			{
 				return 0f;
 			}
 
-			return MeltAmountAt(TemperatureGrid.GetTemperature(map, cell));
+			return MeltAmountAt(CachedCellTemperature(map, cell));
 		}
 
 		private static float CellSnowRate(SteadyEnvironmentEffects instance, IntVec3 cell)
 		{
 			var map = MapFieldRef(instance);
-			var room = cell.GetRoom(map);
-			if (room != null && !room.UsesOutdoorTemperature
-			    && TemperatureGrid.GetTemperature(map, cell) > 0f)
+			if (IsIndoorRoom(map, cell) && CachedCellTemperature(map, cell) > 0f)
 			{
 				return 0f;
 			}

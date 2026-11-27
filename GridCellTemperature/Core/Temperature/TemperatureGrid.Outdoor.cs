@@ -23,7 +23,7 @@ namespace GridCellTemperature.Core
 		/// </summary>
 		private void AbsorbOutdoorCellHeat(float externalHeat)
 		{
-			var effectiveOutdoorTemperature = EffectiveOutdoorTemperature;
+			var effectiveOutdoorTemperature = _hasFloorSnapshot ? _capturedOutdoorTemp : EffectiveOutdoorTemperature;
 			var temperatures = CurrentTemperatures;
 			var outdoorAbsorptionRate = Mathf.Clamp01(Settings.outdoorHeatAbsorptionRate.Value);
 			var outdoorRecoveryRate = Mathf.Clamp01(Settings.outdoorTemperatureRecoveryRate.Value);

@@ -1,12 +1,13 @@
 namespace GridCellTemperature
 {
 	/// <summary>
-	/// Default mod settings loaded from Defs/SettingsDefaults.xml.
+	/// Default mod settings loaded from Settings/SettingsDefaults.xml.
 	/// AppData overrides these; missing AppData keys fall back to these values.
 	/// </summary>
 	public class SettingsDefaultsData
 	{
 		public bool viewSimTickTime = false;
+		public int simulationPeriodTicks = 60;
 		public int baseHeatTransferCoefficient = 3;
 		public float airDiffusivity = 1f;
 		public float wallDiffusivity = 0.2f;

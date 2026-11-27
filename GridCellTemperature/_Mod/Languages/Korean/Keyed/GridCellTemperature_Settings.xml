@@ -4,6 +4,7 @@
   <GridCellTemperature.SettingsCategory>온도 그리드</GridCellTemperature.SettingsCategory>
   <GridCellTemperature.SettingsReset>기본값으로 초기화</GridCellTemperature.SettingsReset>
   <GridCellTemperature.SettingsViewSimTickTime>시뮬레이션 틱 시간 표시</GridCellTemperature.SettingsViewSimTickTime>
+  <GridCellTemperature.SettingsSimulationPeriod>실험: 그리드 계산 주기 (틱)</GridCellTemperature.SettingsSimulationPeriod>
   <GridCellTemperature.SettingsBaseHeatTransfer>기본 열전달 계수</GridCellTemperature.SettingsBaseHeatTransfer>
   <GridCellTemperature.SettingsAirDiffusivity>공기-지면 열전달</GridCellTemperature.SettingsAirDiffusivity>
   <GridCellTemperature.SettingsWallDiffusivity>공기-벽 열전달</GridCellTemperature.SettingsWallDiffusivity>

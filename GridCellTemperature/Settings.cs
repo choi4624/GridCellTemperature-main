@@ -1,5 +1,4 @@
-﻿using HarmonyLib;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -18,8 +17,15 @@ namespace GridCellTemperature
 		public const float MaxBuildingExchangeCoeff = 5f;
 		public const float MaxDoorExchangeCoeff = 1f;
 
-		// Constructor fallbacks; overwritten by Defs/SettingsDefaults.xml before AppData load.
+		/// <summary>
+		/// Vent links clamp the effective rate with Clamp01, so values above 1 only
+		/// matter until that product saturates. 10 stays inside the stable range.
+		/// </summary>
+		public const float MaxVentExchangeCoeff = 10f;
+
+		// Constructor fallbacks; overwritten by Settings/SettingsDefaults.xml before AppData load.
 		public static readonly Setting<bool> viewSimTickTime = new(nameof(viewSimTickTime), false);
+		public static readonly Setting<int> simulationPeriodTicks = new(nameof(simulationPeriodTicks), 60);
 		public static readonly Setting<int> baseHeatTransferCoefficient = new(nameof(baseHeatTransferCoefficient), 3);
 		public static readonly Setting<float> airDiffusivity = new(nameof(airDiffusivity), 1f);
 		public static readonly Setting<float> wallDiffusivity = new(nameof(wallDiffusivity), 0.2f);
@@ -42,18 +48,21 @@ namespace GridCellTemperature
 		{
 			get
 			{
-				return (typeof(Settings).GetFields()).Select(field => field.GetValue(null) as Setting).Where(setting => setting != null);
+				return (typeof(Settings).GetFields()).Select(member => member.GetValue(null) as Setting).Where(setting => setting != null);
 			}
 		}
 
 		public static void Reset()
 		{
-			CollectionExtensions.Do(AllSettings, setting => setting.ToDefault());
+			foreach (Setting setting in AllSettings)
+			{
+				setting.ToDefault();
+			}
 		}
 
 		/// <summary>
-		/// Loads Defs/SettingsDefaults.xml and applies them as Setting defaults (and current values)
-		/// before AppData is scribed on top.
+		/// Loads Settings/SettingsDefaults.xml and applies them as Setting defaults (and current values)
+		/// before AppData is scribed on top. Kept outside Defs/ so RimWorld does not treat it as a Def.
 		/// </summary>
 		public static void LoadDefaultsFromXml(ModContentPack content)
 		{
@@ -62,7 +71,7 @@ namespace GridCellTemperature
 				return;
 			}
 
-			var path = Path.Combine(content.RootDir, "Defs", "SettingsDefaults.xml");
+			var path = Path.Combine(content.RootDir, "Settings", "SettingsDefaults.xml");
 			if (!File.Exists(path))
 			{
 				GridCellTemperature.Mod.Warning($"Settings defaults XML not found at {path}; using built-in fallbacks.");
@@ -90,6 +99,7 @@ namespace GridCellTemperature
 		public static void ApplyDefaults(SettingsDefaultsData data, bool resetValues)
 		{
 			Apply(viewSimTickTime, data.viewSimTickTime, resetValues);
+			Apply(simulationPeriodTicks, data.simulationPeriodTicks, resetValues);
 			Apply(baseHeatTransferCoefficient, data.baseHeatTransferCoefficient, resetValues);
 			Apply(airDiffusivity, data.airDiffusivity, resetValues);
 			Apply(wallDiffusivity, data.wallDiffusivity, resetValues);

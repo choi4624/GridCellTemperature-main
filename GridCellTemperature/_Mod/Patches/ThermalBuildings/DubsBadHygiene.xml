@@ -10,14 +10,19 @@
   -->
 
   <!-- Walk-in freezer wall: impassable edifice; allow heat transfer through the unit tile. -->
-  <Operation Class="PatchOperationAddModExtension" MayRequire="Dubwise.DubsBadHygiene">
-    <xpath>Defs/ThingDef[defName="FreezerUnit"]</xpath>
-    <value>
-      <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
-        <role>ThermalBarrier</role>
-        <thermalExchangeCoeff>1</thermalExchangeCoeff>
-      </li>
-    </value>
+  <Operation Class="PatchOperationFindMod">
+    <mods>
+      <li>Dubs Bad Hygiene</li>
+    </mods>
+    <match Class="PatchOperationAddModExtension">
+      <xpath>Defs/ThingDef[defName="FreezerUnit"]</xpath>
+      <value>
+        <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+          <role>ThermalBarrier</role>
+          <thermalExchangeCoeff>1</thermalExchangeCoeff>
+        </li>
+      </value>
+    </match>
   </Operation>
 
 </Patch>
