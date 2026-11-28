@@ -25,5 +25,10 @@ namespace GridCellTemperature
 		public float vacuumPassableExchangeCoeff = 0.5f;
 		public float impassableBuildingExchangeCoeff = 1f;
 		public float passableBuildingExchangeCoeff = 0.35f;
+		public bool logicalFloorsStairHeatExchange = true;
+		public bool devShowOutdoorReservoir = true;
+		public bool devShowOutdoorCell = true;
+		public bool devShowFloorInfo = false;
+		public bool devShowFloorRegions = false;
 	}
 }

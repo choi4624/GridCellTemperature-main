@@ -131,9 +131,11 @@ namespace GridCellTemperature.Core
 
 		private string _cachedFinalTemperatureString;
 
+		private readonly int _floor;
 		private float _outdoorTemperatureOffset = 0f;
 		private int _indoorCellCount = 0;
 		private int _outdoorCellCount = 0;
+		private int _overlayRoomCells = -1;
 
 		private static bool _isRunningSimulation = false;
 		private static float _tickStart = 0f;
@@ -185,6 +187,7 @@ namespace GridCellTemperature.Core
 			}
 
 			this._map = map;
+			_floor = floor;
 			var num = map.cellIndices.NumGridCells;
 			_temperatures1 = new float[num];
 			_temperatures2 = new float[num];
@@ -219,18 +222,67 @@ namespace GridCellTemperature.Core
 				return primary;
 			}
 
-			var floor = LogicalFloorsBridge.ResolveFloor(map);
+			// The overlay must follow the floor on screen. A leftover floor scope would
+			// otherwise paint another floor's heat, so cold and hot show up on the wrong cells.
+			// 오버레이는 화면에 보이는 층을 따라야 합니다. 남아 있는 층 스코프를 쓰면
+			// 다른 층의 열이 칠해져서 냉온이 엉뚱한 칸에 나타납니다.
+			var floor = LogicalFloorsBridge.SampleViewFloor
+				? LogicalFloorsBridge.ViewFloor(map)
+				: LogicalFloorsBridge.ResolveFloor(map);
 			return floor == 0 ? primary : GetOrCreateFloor(map, floor);
 		}
 
 		public float BaseOutdoorTemperature => _map.mapTemperature.OutdoorTemp;
 
-		public float OutdoorTemperatureOffset => _outdoorTemperatureOffset;
+		/// <summary>
+		/// The outdoor reservoir is one per map. Upper floors share the ground grid's offset and
+		/// its thermal mass, so an upper floor with no open-air cells still has a real sink.
+		/// 실외 저장소는 맵마다 하나입니다. 위층은 지상 그리드의 오프셋과 열용량을 함께 씁니다.
+		/// 실외 칸이 없는 위층도 실제 싱크를 갖게 하기 위해서입니다.
+		/// </summary>
+		private TemperatureGrid OutdoorHost =>
+			_floor != 0 && temperatureGrids.TryGetValue(_map.uniqueID, out var primary) && primary != null
+				? primary
+				: this;
 
-		public float EffectiveOutdoorTemperature => BaseOutdoorTemperature + _outdoorTemperatureOffset;
+		public float OutdoorTemperatureOffset => OutdoorHost._outdoorTemperatureOffset;
+
+		public float EffectiveOutdoorTemperature => BaseOutdoorTemperature + OutdoorHost._outdoorTemperatureOffset;
 
 		public float OutdoorThermalMass =>
-			Mathf.Max(1f, _outdoorCellCount * Settings.outdoorHeatCapacityPerCell.Value);
+			Mathf.Max(1f, SharedOutdoorCellCount * Settings.outdoorHeatCapacityPerCell.Value);
+
+		/// <summary>
+		/// Open-air cells across every floor of this map. The shared reservoir is sized by all of them.
+		/// 이 맵의 모든 층에 있는 실외 칸 수입니다. 공유 저장소 크기는 이 전체 수로 정합니다.
+		/// </summary>
+		private int SharedOutdoorCellCount
+		{
+			get
+			{
+				if (!LogicalFloorsBridge.UsePerFloorTemperature(_map))
+				{
+					return _outdoorCellCount;
+				}
+
+				var total = 0;
+				foreach (var pair in floorTemperatureGrids)
+				{
+					if ((int)(pair.Key >> 32) == _map.uniqueID)
+					{
+						total += pair.Value._outdoorCellCount;
+					}
+				}
+
+				var primary = temperatureGrids.TryGetValue(_map.uniqueID, out var p) ? p : null;
+				if (primary != null)
+				{
+					total += primary._outdoorCellCount;
+				}
+
+				return total;
+			}
+		}
 
 		public int OutdoorCellCount => _outdoorCellCount;
 

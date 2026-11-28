@@ -15,5 +15,10 @@
 
   <GridCellTemperature.DevOutdoorTemperatureLine1>평형: {0} / 용량: {1}</GridCellTemperature.DevOutdoorTemperatureLine1>
   <GridCellTemperature.DevOutdoorTemperatureLine2>증감: {0} / 셀: {1} / 실외: {2}</GridCellTemperature.DevOutdoorTemperatureLine2>
+  <GridCellTemperature.DevFloorLine>층 {0} / 방 {1} / 공기 {2}+{3} / {4} / 지붕 {5} / {6} / 틱 {7}</GridCellTemperature.DevFloorLine>
+  <GridCellTemperature.DevFloorRegionLine>구역 {0} 유효 {1} 통행 {2} 방칸 {3} 방 {4} / 갱신 {5} 초기 {6} 더러움 {7} 지상동일 {8}</GridCellTemperature.DevFloorRegionLine>
+  <GridCellTemperature.DevCellAir>공기</GridCellTemperature.DevCellAir>
+  <GridCellTemperature.DevCellOutdoor>실외 공기</GridCellTemperature.DevCellOutdoor>
+  <GridCellTemperature.DevCellWall>벽 취급</GridCellTemperature.DevCellWall>
 
 </LanguageData>

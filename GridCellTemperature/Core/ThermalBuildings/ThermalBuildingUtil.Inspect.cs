@@ -50,6 +50,15 @@ namespace GridCellTemperature.Core
 					return "GridCellTemperature.ThermalVentInactive".Translate();
 				}
 
+				// Logical Floors maps: the stored link can still say outdoors from the tick before
+				// rooms were visible, so read the floor's rooms directly. Otherwise keep the original.
+				// Logical Floors 맵에서는 방이 보이기 전 틱의 실외 판정이 저장돼 있을 수 있어 층의 방을 직접 읽습니다.
+				// 그 외에는 기존 연결 정보를 그대로 씁니다.
+				if (LogicalFloorsBridge.UsePerFloorTemperature(building.Map))
+				{
+					return ClassifyVentInspectFallback(building);
+				}
+
 				var grid = TemperatureGrid.GridForThing(building);
 				var info = grid?.GetVentLinkInspectInfo(building);
 				if (info != null)
@@ -80,6 +89,7 @@ namespace GridCellTemperature.Core
 			}
 
 			var facing = building.Rotation.FacingCell;
+			var floor = LogicalFloorsBridge.FloorOf(building);
 			bool? outdoorA = null;
 			bool? outdoorB = null;
 
@@ -87,16 +97,14 @@ namespace GridCellTemperature.Core
 			{
 				var a = cell + facing;
 				var b = cell - facing;
-				if (outdoorA == null && a.InBounds(map) && a.GetEdifice(map) == null)
+				if (outdoorA == null && a.InBounds(map) && !BlocksVentSide(map, floor, a))
 				{
-					var room = a.GetRoom(map);
-					outdoorA = room == null || room.UsesOutdoorTemperature || room.PsychologicallyOutdoors;
+					outdoorA = IsOutdoorCell(map, floor, a);
 				}
 
-				if (outdoorB == null && b.InBounds(map) && b.GetEdifice(map) == null)
+				if (outdoorB == null && b.InBounds(map) && !BlocksVentSide(map, floor, b))
 				{
-					var room = b.GetRoom(map);
-					outdoorB = room == null || room.UsesOutdoorTemperature || room.PsychologicallyOutdoors;
+					outdoorB = IsOutdoorCell(map, floor, b);
 				}
 			}
 
@@ -116,6 +124,21 @@ namespace GridCellTemperature.Core
 			}
 
 			return "GridCellTemperature.ThermalVentIndoorMerge".Translate();
+		}
+
+		private static bool BlocksVentSide(Map map, int floor, IntVec3 cell)
+		{
+			using (LogicalFloorsBridge.Enter(map, floor))
+			using (LogicalFloorsBridge.UseFloorFields(map, floor))
+			{
+				return cell.GetEdifice(map) != null;
+			}
+		}
+
+		private static bool IsOutdoorCell(Map map, int floor, IntVec3 cell)
+		{
+			var room = LogicalFloorsBridge.RoomOnFloor(map, floor, cell);
+			return room == null || room.UsesOutdoorTemperature || room.PsychologicallyOutdoors;
 		}
 
 		private static bool UsesWallFallbackWhenUnregulated(ThermalBuildingRole role) =>

@@ -50,7 +50,7 @@ namespace GridCellTemperature.Access
 			var compTempControl = __instance.compTempControl;
 			if (!intVec2.Impassable(map) && !intVec.Impassable(map))
 			{
-				var room = intVec.GetRoom(map);
+				var room = LogicalFloorsBridge.RoomOnFloor(map, LogicalFloorsBridge.FloorOf(__instance), intVec);
 				var cellTemperature = (room == null || room.UsesOutdoorTemperature) ? TemperatureGrid.GetTemperature(map, intVec) : room.Temperature;
 
 				flag = cellTemperature > compTempControl.TargetTemperature;
@@ -113,7 +113,7 @@ namespace GridCellTemperature.Access
 				var compTempControl = __instance.compTempControl;
 
 				var ext = __instance.def.GetModExtension<ThermalBuildingExtension>();
-				var room = __instance.Position.GetRoom(map);
+				var room = LogicalFloorsBridge.RoomOnFloor(map, LogicalFloorsBridge.FloorOf(__instance), __instance.Position);
 				var cellTemperature = (room == null || room.UsesOutdoorTemperature) ? TemperatureGrid.GetTemperature(map, __instance.Position) : room.Temperature;
 
 				float energyPerSecond;

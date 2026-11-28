@@ -25,6 +25,7 @@ namespace GridCellTemperature
 			GetSettings<Settings>();
 			var harmony = new Harmony("GridCellTemperature");
 			harmony.PatchAll();
+			GridCellTemperature.Core.LogicalFloorsBridge.InstallStairTemperaturePatch(harmony);
 
 			Mod.Log("Initialized");
 		}
@@ -111,6 +112,34 @@ namespace GridCellTemperature
 			listingSettings.SliderLabeled(
 				"GridCellTemperature.SettingsPassableBuildingExchangeCoeff".Translate(),
 				ref Settings.passableBuildingExchangeCoeff.Value, 0f, Settings.MaxBuildingExchangeCoeff, 0.001f);
+
+			var logicalFloors = LogicalFloorsBridge.IsModActive;
+			if (logicalFloors)
+			{
+				listingSettings.Gap(6f);
+				listingSettings.Label("GridCellTemperature.SettingsLogicalFloorsHeader".Translate());
+				listingSettings.CheckboxLabeled(
+					"GridCellTemperature.SettingsLogicalFloorsStairHeatExchange".Translate(),
+					ref Settings.logicalFloorsStairHeatExchange.Value);
+			}
+
+			listingSettings.Gap(6f);
+			listingSettings.Label("GridCellTemperature.SettingsDevReadoutHeader".Translate());
+			listingSettings.CheckboxLabeled(
+				"GridCellTemperature.SettingsDevShowOutdoorReservoir".Translate(),
+				ref Settings.devShowOutdoorReservoir.Value);
+			listingSettings.CheckboxLabeled(
+				"GridCellTemperature.SettingsDevShowOutdoorCell".Translate(),
+				ref Settings.devShowOutdoorCell.Value);
+			if (logicalFloors)
+			{
+				listingSettings.CheckboxLabeled(
+					"GridCellTemperature.SettingsDevShowFloorInfo".Translate(),
+					ref Settings.devShowFloorInfo.Value);
+				listingSettings.CheckboxLabeled(
+					"GridCellTemperature.SettingsDevShowFloorRegions".Translate(),
+					ref Settings.devShowFloorRegions.Value);
+			}
 
 			listingSettings.EndScrollView(ref viewRect);
 		}

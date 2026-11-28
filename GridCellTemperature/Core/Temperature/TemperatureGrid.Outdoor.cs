@@ -50,10 +50,15 @@ namespace GridCellTemperature.Core
 				}
 			}
 
+			// Every floor pours into the same reservoir (the ground grid's offset). Recovery toward
+			// zero runs once per map, on the host, so floors do not each pull it back.
+			// 모든 층은 같은 저장소(지상 그리드의 오프셋)에 흘려 넣습니다. 0 쪽으로의 복귀는
+			// 맵당 한 번만, 호스트에서 실행해 층마다 복귀가 겹치지 않게 합니다.
+			var host = OutdoorHost;
 			var outdoorThermalMass = OutdoorThermalMass;
-			_outdoorTemperatureOffset += absorbedTemperature / outdoorThermalMass;
+			host._outdoorTemperatureOffset += absorbedTemperature / outdoorThermalMass;
 
-			if (outdoorRecoveryRate > 0f)
+			if (host == this && outdoorRecoveryRate > 0f)
 			{
 				_outdoorTemperatureOffset += (0f - _outdoorTemperatureOffset) * outdoorRecoveryRate;
 			}

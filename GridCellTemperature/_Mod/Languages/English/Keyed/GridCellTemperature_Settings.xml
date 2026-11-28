@@ -25,4 +25,13 @@
   <GridCellTemperature.SettingsImpassableBuildingExchangeCoeff>Impassable building heat exchange</GridCellTemperature.SettingsImpassableBuildingExchangeCoeff>
   <GridCellTemperature.SettingsPassableBuildingExchangeCoeff>Passable building heat exchange</GridCellTemperature.SettingsPassableBuildingExchangeCoeff>
 
+  <GridCellTemperature.SettingsLogicalFloorsHeader>dd.Logical Floors integration</GridCellTemperature.SettingsLogicalFloorsHeader>
+  <GridCellTemperature.SettingsLogicalFloorsStairHeatExchange>Stairs and ladders exchange heat between floors</GridCellTemperature.SettingsLogicalFloorsStairHeatExchange>
+
+  <GridCellTemperature.SettingsDevReadoutHeader>Dev mode temperature readout</GridCellTemperature.SettingsDevReadoutHeader>
+  <GridCellTemperature.SettingsDevShowOutdoorReservoir>Outdoor equilibrium / heat capacity</GridCellTemperature.SettingsDevShowOutdoorReservoir>
+  <GridCellTemperature.SettingsDevShowOutdoorCell>Outdoor offset / cell / outdoor temperature</GridCellTemperature.SettingsDevShowOutdoorCell>
+  <GridCellTemperature.SettingsDevShowFloorInfo>Floor info (rooms, cell kind, roof, terrain)</GridCellTemperature.SettingsDevShowFloorInfo>
+  <GridCellTemperature.SettingsDevShowFloorRegions>Floor region diagnostics (regions, rooms, updater state)</GridCellTemperature.SettingsDevShowFloorRegions>
+
 </LanguageData>

@@ -113,7 +113,7 @@ namespace GridCellTemperature.Core
 
 		private VentEndpoint ClassifyEndpoint(IntVec3 cell)
 		{
-			var room = cell.GetRoom(_map);
+			var room = LogicalFloorsBridge.RoomOnFloor(_map, _floor, cell);
 			if (room == null)
 			{
 				return new VentEndpoint

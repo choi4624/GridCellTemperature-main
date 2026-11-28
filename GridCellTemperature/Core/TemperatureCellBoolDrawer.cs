@@ -38,6 +38,31 @@ namespace GridCellTemperature.Core
 			AccessTools.Method(typeof(CellBoolDrawer), "CreateMaterialIfNeeded");
 
 		private (int meshIndex, int colorIndex)[] _indexToColorIndex;
+		private int _drawnFloor = int.MinValue;
+
+		/// <summary>
+		/// The overlay mesh is one list of cells. Switching floors changes which cells exist,
+		/// so the mesh has to be rebuilt or the previous floor's hot and cold colors stay put.
+		/// 오버레이 메시는 칸 목록이 하나입니다. 층을 바꾸면 존재하는 칸이 달라지므로
+		/// 메시를 다시 만들어야 이전 층의 냉온 색이 그대로 남지 않습니다.
+		/// </summary>
+		public void NoteViewFloor()
+		{
+			var map = Find.CurrentMap;
+			if (map == null || !LogicalFloorsBridge.UsePerFloorTemperature(map))
+			{
+				return;
+			}
+
+			var floor = LogicalFloorsBridge.ViewFloor(map);
+			if (floor == _drawnFloor)
+			{
+				return;
+			}
+
+			_drawnFloor = floor;
+			SetDirty();
+		}
 
 		public TemperatureCellBoolDrawer(ICellBoolGiver giver, int mapSizeX, int mapSizeZ, float opacity = 0.33F) : base(giver, mapSizeX, mapSizeZ, opacity)
 		{
@@ -65,6 +90,18 @@ namespace GridCellTemperature.Core
 		}
 
 		/// <summary>
+		/// Bumped after every simulation tick. With Logical Floors each floor owns its own
+		/// MapTemperature and so its own drawer, but the sim only knew the ground one. Every
+		/// drawer compares this stamp itself, so an upper floor's colors keep refreshing.
+		/// 시뮬 틱마다 올라가는 번호입니다. Logical Floors에서는 층마다 MapTemperature와
+		/// 드로어가 따로 있는데 시뮬은 지상 것만 알고 있었습니다. 각 드로어가 이 번호를 직접
+		/// 비교하므로 위층 색도 계속 갱신됩니다.
+		/// </summary>
+		internal static int SimulationStamp;
+
+		private int _seenStamp = -1;
+
+		/// <summary>
 		/// EN: TemperatureUpdate calls this every frame; skip mesh work when the overlay is hidden.
 		/// Keep the dirty flag so colors refresh on the first visible frame after the overlay is toggled on.
 		/// KO: TemperatureUpdate가 매 프레임 호출합니다. 오버레이가 꺼져 있으면 메시 작업을 건너뛰고,
@@ -72,6 +109,12 @@ namespace GridCellTemperature.Core
 		/// </summary>
 		public void TemperatureCellBoolDrawer_CellBoolDrawerUpdate()
 		{
+			if (_seenStamp != SimulationStamp)
+			{
+				_seenStamp = SimulationStamp;
+				_isDirtyTemperatureValues = true;
+			}
+
 			if (!_isDirtyTemperatureValues || _indexToColorIndex == null)
 			{
 				return;

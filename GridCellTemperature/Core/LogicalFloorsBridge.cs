@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
@@ -30,6 +31,9 @@ namespace GridCellTemperature.Core
 		private static FieldInfo _viewFloorField;
 		private static MethodInfo _manager;
 
+		[ThreadStatic]
+		public static bool SampleViewFloor;
+
 		private static int _useMapId = int.MinValue;
 		private static int _useFrame = int.MinValue;
 		private static bool _useValue;
@@ -40,6 +44,60 @@ namespace GridCellTemperature.Core
 		private static int _resFloor;
 
 		public static bool IsModLoaded => Ensure();
+
+		/// <summary>
+		/// Logical Floors' stair/ladder exchange mixes the room temperature at the two ends.
+		/// The setting turns only that temperature part off, making each floor a closed system.
+		/// Gas and vacuum exchange always run.
+		/// Logical Floors의 계단·사다리 교환은 양 끝 방의 온도를 섞습니다. 설정으로 그 온도
+		/// 부분만 끄면 각 층이 닫힌 계가 됩니다. 가스와 진공 교환은 항상 돕니다.
+		/// </summary>
+		public static void InstallStairTemperaturePatch(Harmony harmony)
+		{
+			if (ModLister.GetActiveModWithIdentifier("moont.dd.logicalfloors", true) == null)
+			{
+				return;
+			}
+
+			try
+			{
+				var stairType = AccessTools.TypeByName("LogicalFloors.StairAir");
+				var temperature = stairType == null ? null : AccessTools.DeclaredMethod(stairType, "Temperature");
+				if (temperature == null)
+				{
+					Mod.Warning("Logical Floors stair temperature exchange was not found; the stair heat exchange setting has no effect.");
+					return;
+				}
+
+				harmony.Patch(temperature, prefix: new HarmonyMethod(typeof(LogicalFloorsBridge), nameof(StairTemperatureGate)));
+			}
+			catch (Exception e)
+			{
+				Mod.Warning("Could not patch stair temperature exchange: " + e.Message);
+			}
+		}
+
+		private static bool StairTemperatureGate() => Settings.logicalFloorsStairHeatExchange.Value;
+
+		public static bool IsModActive =>
+			ModLister.GetActiveModWithIdentifier("moont.dd.logicalfloors", true) != null;
+
+		/// <summary>
+		/// Scope a building's own work (heat output, ambient read) to the floor it stands on.
+		/// Returns null when the map is not in per-floor mode, so the original path is untouched.
+		/// 건물의 작업(열 배출, 주변 온도 읽기)을 그 건물이 있는 층으로 맞춥니다.
+		/// 층별 모드가 아니면 null을 돌려 기존 경로를 건드리지 않습니다.
+		/// </summary>
+		public static IDisposable EnterThingFloor(Thing thing)
+		{
+			var map = thing?.MapHeld;
+			if (map == null || !UsePerFloorTemperature(map))
+			{
+				return null;
+			}
+
+			return Enter(map, FloorOf(thing));
+		}
 
 		/// <summary>
 		/// True only when Logical Floors is loaded and this map actually has another floor.
@@ -54,6 +112,15 @@ namespace GridCellTemperature.Core
 				return false;
 			}
 
+			// Loading a save runs in one frame. Logical Floors' floor list may not be read yet
+			// when the map's components load, so a cached "no floors" would carry into FinalizeInit.
+			// 세이브 로드는 한 프레임 안에서 돕니다. 맵 구성 요소를 읽을 때는 층 목록이 아직
+			// 없을 수 있어, 캐시된 "층 없음"이 FinalizeInit까지 이어집니다.
+			if (Scribe.mode != LoadSaveMode.Inactive)
+			{
+				return HasUpperOrLowerFloor(map);
+			}
+
 			var frame = UnityEngine.Time.frameCount;
 			if (_useMapId == map.uniqueID && _useFrame == frame)
 			{
@@ -62,16 +129,7 @@ namespace GridCellTemperature.Core
 
 			_useMapId = map.uniqueID;
 			_useFrame = frame;
-			_useValue = false;
-			var floors = FloorsOf(map);
-			for (var i = 0; i < floors.Length; i++)
-			{
-				if (floors[i] != 0)
-				{
-					_useValue = true;
-					break;
-				}
-			}
+			_useValue = HasUpperOrLowerFloor(map);
 
 			if (_useValue && !_logged)
 			{
@@ -80,6 +138,20 @@ namespace GridCellTemperature.Core
 			}
 
 			return _useValue;
+		}
+
+		private static bool HasUpperOrLowerFloor(Map map)
+		{
+			var floors = FloorsOf(map);
+			for (var i = 0; i < floors.Length; i++)
+			{
+				if (floors[i] != 0)
+				{
+					return true;
+				}
+			}
+
+			return false;
 		}
 
 		/// <summary>
@@ -189,10 +261,12 @@ namespace GridCellTemperature.Core
 		}
 
 		/// <summary>
-		/// Points the map's room, roof, thing and building lists at this floor, then restores them.
+		/// Points the map's room, roof, thing, wall and terrain lists at this floor, then restores them.
 		/// FloorScope only sets the current floor; it does not replace those fields.
-		/// 맵의 방, 지붕, 물건, 건물 목록을 이 층으로 돌렸다가 되돌립니다.
+		/// Region rebuild needs the walls and terrain, not only the room list.
+		/// 맵의 방, 지붕, 물건, 벽, 지형 목록을 이 층으로 돌렸다가 되돌립니다.
 		/// FloorScope는 현재 층만 바꿀 뿐 이 필드를 갈아 끼우지 않습니다.
+		/// 방을 다시 만들 때는 방 목록뿐 아니라 벽과 지형도 필요합니다.
 		/// </summary>
 		public static IDisposable UseFloorFields(Map map, int floor)
 		{
@@ -222,8 +296,166 @@ namespace GridCellTemperature.Core
 			}
 		}
 
-		private static int ViewFloor(Map map)
+		/// <summary>
+		/// Rooms reachable from this region grid's cells. RegionGrid.AllRooms is filled by
+		/// whichever grid map.regionGrid pointed to when the room was made, so an upper room
+		/// made while the ground grid was current is listed on the ground and missing here.
+		/// 이 구역 격자의 칸에서 찾은 방들입니다. RegionGrid.AllRooms는 방이 만들어질 때
+		/// map.regionGrid가 가리키던 격자에 등록되므로, 지상 격자가 현재일 때 만들어진 위층 방은
+		/// 지상 목록에 들어가고 여기서는 빠집니다.
+		/// </summary>
+		public static void CollectRooms(RegionGrid grid, List<Room> rooms, HashSet<Room> seen)
 		{
+			rooms.Clear();
+			seen.Clear();
+			var direct = RawRegions(grid);
+			if (direct == null)
+			{
+				return;
+			}
+
+			Region last = null;
+			for (var i = 0; i < direct.Length; i++)
+			{
+				var region = direct[i];
+				if (region == null || region == last)
+				{
+					continue;
+				}
+
+				last = region;
+				if (!region.valid || (region.type & RegionType.Set_Passable) == 0)
+				{
+					continue;
+				}
+
+				var room = region.Room;
+				if (room != null && !room.Dereferenced && seen.Add(room))
+				{
+					rooms.Add(room);
+				}
+			}
+		}
+
+		private static bool HasAnyRoom(RegionGrid grid)
+		{
+			var direct = RawRegions(grid);
+			if (direct == null)
+			{
+				return false;
+			}
+
+			for (var i = 0; i < direct.Length; i++)
+			{
+				var region = direct[i];
+				if (region != null && region.valid && (region.type & RegionType.Set_Passable) != 0 && region.Room != null)
+				{
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		private static readonly AccessTools.FieldRef<RegionGrid, Region[]> RegionArray =
+			AccessTools.FieldRefAccess<RegionGrid, Region[]>("regionGrid");
+
+		private static readonly AccessTools.FieldRef<RegionAndRoomUpdater, bool> UpdaterInitialized =
+			AccessTools.FieldRefAccess<RegionAndRoomUpdater, bool>("initialized");
+
+		/// <summary>
+		/// The region array without DirectGrid. DirectGrid tries a rebuild through
+		/// map.regionAndRoomUpdater and warns when a floor's updater is disabled.
+		/// DirectGrid 없이 구역 배열을 읽습니다. DirectGrid는 map.regionAndRoomUpdater로
+		/// 다시 만들기를 시도하고, 층 갱신기가 꺼져 있으면 경고를 냅니다.
+		/// </summary>
+		private static Region[] RawRegions(RegionGrid grid)
+		{
+			return grid == null ? null : RegionArray(grid);
+		}
+
+		/// <summary>
+		/// Dev readout of a floor's region grid: cells with a region, valid, passable, with a
+		/// room, distinct rooms, and the updater state.
+		/// 층 구역 격자의 개발자 표시입니다. 구역이 있는 칸, 유효, 통행 가능, 방 있음, 방 개수,
+		/// 갱신기 상태를 보여 줍니다.
+		/// </summary>
+		public static string FloorRegionReport(Map map, int floor)
+		{
+			if (map == null || !Ensure())
+			{
+				return "-";
+			}
+
+			var grid = TryManager<RegionGrid>(map, floor, "regionGrid");
+			var updater = TryManager<RegionAndRoomUpdater>(map, floor, "regionAndRoomUpdater");
+			var dirtyer = TryManager<RegionDirtyer>(map, floor, "regionDirtyer");
+			var direct = RawRegions(grid);
+			int withRegion = 0, valid = 0, passable = 0, withRoom = 0;
+			var rooms = new HashSet<Room>();
+			if (direct != null)
+			{
+				for (var i = 0; i < direct.Length; i++)
+				{
+					var region = direct[i];
+					if (region == null)
+					{
+						continue;
+					}
+
+					withRegion++;
+					if (!region.valid)
+					{
+						continue;
+					}
+
+					valid++;
+					if ((region.type & RegionType.Set_Passable) == 0)
+					{
+						continue;
+					}
+
+					passable++;
+					var room = region.Room;
+					if (room != null)
+					{
+						withRoom++;
+						rooms.Add(room);
+					}
+				}
+			}
+
+			return string.Format(
+				"GridCellTemperature.DevFloorRegionLine".Translate().RawText,
+				withRegion,
+				valid,
+				passable,
+				withRoom,
+				rooms.Count,
+				updater == null ? "-" : updater.Enabled ? "on" : "off",
+				updater == null ? "-" : UpdaterInitialized(updater) ? "y" : "n",
+				dirtyer == null ? "-" : dirtyer.AnyDirty ? "y" : "n",
+				ReferenceEquals(grid, map.regionGrid) ? "y" : "n");
+		}
+
+		public static string TerrainName(Map map, int floor, IntVec3 cell)
+		{
+			if (map == null || !cell.InBounds(map))
+			{
+				return "-";
+			}
+
+			var grid = (Ensure() ? TryManager<TerrainGrid>(map, floor, "terrainGrid") : null) ?? map.terrainGrid;
+			return grid?.TerrainAt(cell)?.defName ?? "-";
+		}
+
+		public static int ViewFloor(Map map)
+		{
+			if (map == null || !Ensure())
+			{
+				return 0;
+			}
+
 			var state = _stateOf(map);
 			if (state == null)
 			{
@@ -231,6 +463,181 @@ namespace GridCellTemperature.Core
 			}
 
 			return (int)_viewFloorField.GetValue(state);
+		}
+
+		private static int _roomsMap = int.MinValue;
+		private static int _roomsFloor = int.MinValue;
+		private static int _roomsFrame = int.MinValue;
+		private static int _builtMap = int.MinValue;
+		private static int _builtFloor = int.MinValue;
+		private static bool _builtOk;
+
+		/// <summary>
+		/// Room already stored on this floor. Does not rebuild. Logical Floors fills these
+		/// rooms while that floor is on screen; rebuilding them again from a disabled updater
+		/// wipes the indoor rooms and every vent side comes back outdoors.
+		/// 이 층에 이미 들어 있는 방입니다. 다시 만들지 않습니다. 켜진 화면의 방은
+		/// Logical Floors가 채워 두는데, 꺼진 갱신기로 다시 만들면 실내 방이 지워지고
+		/// 환풍구 양쪽이 전부 실외가 됩니다.
+		/// </summary>
+		public static Room ExistingRoom(Map map, int floor, IntVec3 cell)
+		{
+			if (map == null || !cell.InBounds(map))
+			{
+				return null;
+			}
+
+			if (!UsePerFloorTemperature(map))
+			{
+				return cell.GetRoom(map);
+			}
+
+			var regions = TryManager<RegionGrid>(map, floor, "regionGrid");
+			if (regions == null)
+			{
+				return null;
+			}
+
+			var region = regions.GetValidRegionAt_NoRebuild(cell);
+			if (region == null || !region.valid || (region.type & RegionType.Set_Passable) == 0)
+			{
+				return null;
+			}
+
+			var room = region.Room;
+			if (room == null || room.Dereferenced)
+			{
+				return null;
+			}
+
+			return room;
+		}
+
+		/// <summary>
+		/// Fog on the floor being viewed. The map's own fog grid is the ground, so an explored
+		/// upper room stays hidden on the temperature overlay when the ground cell is still fogged.
+		/// 보고 있는 층의 안개입니다. 맵 안개 격자는 지상이라, 지상 칸이 안개면
+		/// 이미 밝힌 위층도 온도 표시에서 빠집니다.
+		/// </summary>
+		public static bool IsViewFogged(Map map, int index)
+		{
+			if (map?.fogGrid == null)
+			{
+				return false;
+			}
+
+			if (!UsePerFloorTemperature(map))
+			{
+				return map.fogGrid.IsFogged(index);
+			}
+
+			var fog = TryManager<FogGrid>(map, ViewFloor(map), "fogGrid") ?? map.fogGrid;
+			return fog.IsFogged(index);
+		}
+
+		/// <summary>
+		/// Rebuild this floor only when it has no rooms yet, or Logical Floors marked cells dirty.
+		/// An upper floor's rooms are often already on its region grid. Rebuilding from the
+		/// floor updater while that updater is still disabled logs the warning and replaces
+		/// those rooms with one outdoors.
+		/// 방이 아직 없거나, Logical Floors가 칸을 더럽혀 둔 경우에만 다시 만듭니다.
+		/// 위층 방은 그 층 구역에 이미 있는 경우가 많습니다. 꺼져 있는 층 갱신기로
+		/// 다시 만들면 경고가 나고, 그 방들이 실외 하나로 바뀝니다.
+		/// </summary>
+		public static void RefreshRegions(Map map, int floor)
+		{
+			if (map == null || !Ensure() || Scribe.mode != LoadSaveMode.Inactive)
+			{
+				return;
+			}
+
+			var frame = UnityEngine.Time.frameCount;
+			if (_roomsMap == map.uniqueID && _roomsFloor == floor && _roomsFrame == frame)
+			{
+				return;
+			}
+
+			_roomsMap = map.uniqueID;
+			_roomsFloor = floor;
+			_roomsFrame = frame;
+
+			var updater = TryManager<RegionAndRoomUpdater>(map, floor, "regionAndRoomUpdater");
+			if (updater == null)
+			{
+				return;
+			}
+
+			var regions = TryManager<RegionGrid>(map, floor, "regionGrid");
+			var dirtyer = TryManager<RegionDirtyer>(map, floor, "regionDirtyer");
+			var hasRooms = HasAnyRoom(regions);
+			var dirty = dirtyer != null && dirtyer.AnyDirty;
+			if (hasRooms && !dirty)
+			{
+				return;
+			}
+
+			if (!hasRooms && !dirty && _builtOk && _builtMap == map.uniqueID && _builtFloor == floor)
+			{
+				return;
+			}
+
+			// GetValidRegionAt reads map.regionAndRoomUpdater. UseFloorFields has to be active
+			// so that field is this floor's updater, and the updater has to be enabled or the
+			// rebuild logs and leaves the cells without a room.
+			// GetValidRegionAt은 map.regionAndRoomUpdater를 읽습니다. UseFloorFields로 그
+			// 필드를 이 층 갱신기에 맞춰 두고, 꺼져 있으면 경고만 남고 방이 생기지 않습니다.
+			using var fields = UseFloorFields(map, floor);
+			var wasEnabled = updater.Enabled;
+			if (!wasEnabled)
+			{
+				updater.Enabled = true;
+			}
+
+			try
+			{
+				if (!hasRooms)
+				{
+					updater.RebuildAllRegionsAndRooms();
+				}
+				else
+				{
+					updater.TryRebuildDirtyRegionsAndRooms();
+				}
+			}
+			finally
+			{
+				if (!wasEnabled)
+				{
+					updater.Enabled = false;
+				}
+			}
+
+			_builtMap = map.uniqueID;
+			_builtFloor = floor;
+			_builtOk = true;
+		}
+
+		/// <summary>
+		/// Room at this cell on a specific floor. Reads the floor's existing rooms first.
+		/// Without that, GetRoom follows the ground region grid and an indoor upper room
+		/// comes back null or outdoors.
+		/// 이 칸의 그 층 방입니다. 그 층에 있는 방을 먼저 읽습니다. 그렇게 하지 않으면
+		/// GetRoom이 지상 구역을 따라가서 위층 실내가 없거나 실외로 나옵니다.
+		/// </summary>
+		public static Room RoomOnFloor(Map map, int floor, IntVec3 cell)
+		{
+			var existing = ExistingRoom(map, floor, cell);
+			if (existing != null || map == null || !cell.InBounds(map) || !UsePerFloorTemperature(map))
+			{
+				return existing;
+			}
+
+			using (Enter(map, floor))
+			using (UseFloorFields(map, floor))
+			{
+				RefreshRegions(map, floor);
+				return ExistingRoom(map, floor, cell);
+			}
 		}
 
 		private static bool Ensure()
@@ -333,9 +740,17 @@ namespace GridCellTemperature.Core
 			return (Func<object, int>)dynamic.CreateDelegate(typeof(Func<object, int>));
 		}
 
-		private static object Manager(Map map, int floor, string field, Type componentType)
+		private static T TryManager<T>(Map map, int floor, string field) where T : class
 		{
-			return _manager.MakeGenericMethod(componentType).Invoke(null, new object[] { map, floor, field });
+			try
+			{
+				return _manager.MakeGenericMethod(typeof(T)).Invoke(null, new object[] { map, floor, field }) as T;
+			}
+			catch (Exception e)
+			{
+				Mod.Warning("Logical Floors field '" + field + "' was not available. " + e.Message);
+				return null;
+			}
 		}
 
 		private sealed class FloorFieldScope : IDisposable
@@ -344,15 +759,29 @@ namespace GridCellTemperature.Core
 			private readonly RegionGrid _regions;
 			private readonly RoofGrid _roof;
 			private readonly ThingGrid _things;
-			private readonly ListerThings _lister;
+			private readonly EdificeGrid _edifice;
+			private readonly TerrainGrid _terrain;
+			private readonly RegionAndRoomUpdater _updater;
+			private readonly RegionDirtyer _dirtyer;
+			private readonly RegionMaker _maker;
+			private readonly RegionLinkDatabase _links;
 
 			public FloorFieldScope(Map map, int floor)
 			{
 				_map = map;
-				_regions = Swap(map.regionGrid, Manager(map, floor, "regionGrid", typeof(RegionGrid)) as RegionGrid, value => map.regionGrid = value);
-				_roof = Swap(map.roofGrid, Manager(map, floor, "roofGrid", typeof(RoofGrid)) as RoofGrid, value => map.roofGrid = value);
-				_things = Swap(map.thingGrid, Manager(map, floor, "thingGrid", typeof(ThingGrid)) as ThingGrid, value => map.thingGrid = value);
-				_lister = Swap(map.listerThings, Manager(map, floor, "listerThings", typeof(ListerThings)) as ListerThings, value => map.listerThings = value);
+				// listerThings is not a per-floor field. Only the spatial grids Logical Floors actually stores.
+				// Room rebuild also reads regionAndRoomUpdater off the map, so that has to move with the region grid.
+				// listerThings는 층별 필드가 아닙니다. Logical Floors가 실제로 가진 공간 그리드만 바꿉니다.
+				// 방 갱신은 맵의 regionAndRoomUpdater를 읽으므로 구역 그리드와 함께 바꿔야 합니다.
+				_regions = Swap(map.regionGrid, TryManager<RegionGrid>(map, floor, "regionGrid"), value => map.regionGrid = value);
+				_roof = Swap(map.roofGrid, TryManager<RoofGrid>(map, floor, "roofGrid"), value => map.roofGrid = value);
+				_things = Swap(map.thingGrid, TryManager<ThingGrid>(map, floor, "thingGrid"), value => map.thingGrid = value);
+				_edifice = Swap(map.edificeGrid, TryManager<EdificeGrid>(map, floor, "edificeGrid"), value => map.edificeGrid = value);
+				_terrain = Swap(map.terrainGrid, TryManager<TerrainGrid>(map, floor, "terrainGrid"), value => map.terrainGrid = value);
+				_updater = Swap(map.regionAndRoomUpdater, TryManager<RegionAndRoomUpdater>(map, floor, "regionAndRoomUpdater"), value => map.regionAndRoomUpdater = value);
+				_dirtyer = Swap(map.regionDirtyer, TryManager<RegionDirtyer>(map, floor, "regionDirtyer"), value => map.regionDirtyer = value);
+				_maker = Swap(map.regionMaker, TryManager<RegionMaker>(map, floor, "regionMaker"), value => map.regionMaker = value);
+				_links = Swap(map.regionLinkDatabase, TryManager<RegionLinkDatabase>(map, floor, "regionLinkDatabase"), value => map.regionLinkDatabase = value);
 			}
 
 			public void Dispose()
@@ -372,9 +801,34 @@ namespace GridCellTemperature.Core
 					_map.thingGrid = _things;
 				}
 
-				if (_lister != null)
+				if (_edifice != null)
 				{
-					_map.listerThings = _lister;
+					_map.edificeGrid = _edifice;
+				}
+
+				if (_terrain != null)
+				{
+					_map.terrainGrid = _terrain;
+				}
+
+				if (_updater != null)
+				{
+					_map.regionAndRoomUpdater = _updater;
+				}
+
+				if (_dirtyer != null)
+				{
+					_map.regionDirtyer = _dirtyer;
+				}
+
+				if (_maker != null)
+				{
+					_map.regionMaker = _maker;
+				}
+
+				if (_links != null)
+				{
+					_map.regionLinkDatabase = _links;
 				}
 			}
 

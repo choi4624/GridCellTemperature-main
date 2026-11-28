@@ -15,5 +15,10 @@
 
   <GridCellTemperature.DevOutdoorTemperatureLine1>Eq: {0} / Cap: {1}</GridCellTemperature.DevOutdoorTemperatureLine1>
   <GridCellTemperature.DevOutdoorTemperatureLine2>Δ: {0} / Cell: {1} / Outdoor: {2}</GridCellTemperature.DevOutdoorTemperatureLine2>
+  <GridCellTemperature.DevFloorLine>F{0} / rooms {1} / air {2}+{3} / {4} / roof {5} / {6} / ticks {7}</GridCellTemperature.DevFloorLine>
+  <GridCellTemperature.DevFloorRegionLine>regions {0} valid {1} pass {2} roomCells {3} rooms {4} / upd {5} init {6} dirty {7} sameAsGround {8}</GridCellTemperature.DevFloorRegionLine>
+  <GridCellTemperature.DevCellAir>air</GridCellTemperature.DevCellAir>
+  <GridCellTemperature.DevCellOutdoor>outdoor air</GridCellTemperature.DevCellOutdoor>
+  <GridCellTemperature.DevCellWall>wall</GridCellTemperature.DevCellWall>
 
 </LanguageData>

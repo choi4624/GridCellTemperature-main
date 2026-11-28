@@ -78,7 +78,32 @@ namespace GridCellTemperature.Core
 				using (LogicalFloorsBridge.Enter(map, floors[i]))
 				using (LogicalFloorsBridge.UseFloorFields(map, floors[i]))
 				{
-					RefreshListedBuildings(map);
+					// ListerThings is shared, not stored per floor. The swapped thing grid has this floor's buildings.
+					// ListerThings는 층마다 따로 없습니다. 갈아 끼운 물건 그리드에 이 층의 건물이 있습니다.
+					RefreshThingGrid(map);
+				}
+			}
+		}
+
+		private static void RefreshThingGrid(Map map)
+		{
+			var size = map.Size;
+			var grid = map.thingGrid;
+			for (var z = 0; z < size.z; z++)
+			{
+				for (var x = 0; x < size.x; x++)
+				{
+					var things = grid.ThingsListAtFast(new IntVec3(x, 0, z));
+					for (var i = 0; i < things.Count; i++)
+					{
+						if (things[i] is not Building building || building.def.building == null || building.def.building.isNaturalRock)
+						{
+							continue;
+						}
+
+						UpdateBuilding(building);
+						RegisterThermalSource(building);
+					}
 				}
 			}
 		}

@@ -20,6 +20,7 @@ namespace GridCellTemperature.Access
 			var temperatureCellBoolDrawer = __instance as TemperatureCellBoolDrawer;
 			if (temperatureCellBoolDrawer != null)
 			{
+				temperatureCellBoolDrawer.NoteViewFloor();
 				temperatureCellBoolDrawer.TemperatureCellBoolDrawer_CellBoolDrawerUpdate();
 			}
 

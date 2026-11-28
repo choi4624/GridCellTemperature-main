@@ -43,7 +43,7 @@ namespace GridCellTemperature.Core
 			_indoorCellCount = 0;
 			_outdoorCellCount = 0;
 
-			foreach (var room in _map.regionGrid.AllRooms)
+			foreach (var room in SimulationRooms())
 			{
 				var cells = room.Cells;
 				var isOutdoorRoom = room.UsesOutdoorTemperature || room.PsychologicallyOutdoors;
@@ -229,6 +229,8 @@ namespace GridCellTemperature.Core
 
 			InvalidateRoomTemperatureReadCache();
 
+			_simTicks++;
+			System.Threading.Interlocked.Increment(ref TemperatureCellBoolDrawer.SimulationStamp);
 			var temperatureDrawer = _map.mapTemperature.Drawer as TemperatureCellBoolDrawer;
 			if (temperatureDrawer != null)
 			{

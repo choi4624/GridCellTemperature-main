@@ -30,6 +30,7 @@ namespace GridCellTemperature.Access
 			}
 
 			grid.GetTemperatureString(ref __result);
+			GlobalControls_GlobalControlsOnGUI_DevTempLayout.LastLabel = __result;
 		}
 	}
 
@@ -53,7 +54,36 @@ namespace GridCellTemperature.Access
 	[HarmonyPatch(typeof(GlobalControls), nameof(GlobalControls.GlobalControlsOnGUI))]
 	public static class GlobalControls_GlobalControlsOnGUI_DevTempLayout
 	{
-		public static float TemperatureLabelHeight() => Prefs.DevMode ? 48f : 26f;
+		internal static string LastLabel;
+		private static string _measuredLabel;
+		private static float _measuredHeight = 26f;
+
+		/// <summary>
+		/// The rect is built before TemperatureString runs, so this measures last frame's text.
+		/// The dev line count depends on the readout settings, so a fixed height would clip.
+		/// 영역은 TemperatureString보다 먼저 만들어지므로 지난 프레임 문자열로 잽니다.
+		/// 개발자 표시 줄 수는 설정에 따라 달라서 고정 높이면 잘립니다.
+		/// </summary>
+		public static float TemperatureLabelHeight()
+		{
+			if (!Prefs.DevMode)
+			{
+				return 26f;
+			}
+
+			if (LastLabel == null)
+			{
+				return 48f;
+			}
+
+			if (!ReferenceEquals(LastLabel, _measuredLabel))
+			{
+				_measuredLabel = LastLabel;
+				_measuredHeight = Mathf.Max(26f, Text.CalcHeight(LastLabel, TemperatureLabelWidth()));
+			}
+
+			return _measuredHeight;
+		}
 
 		public static float TemperatureLabelWidth() => Prefs.DevMode ? 380f : 293f;
 

@@ -16,6 +16,26 @@ using Verse;
 
 namespace GridCellTemperature.Access
 {
+	/// <summary>
+	/// Colors come from the floor currently on screen, not from a simulation scope
+	/// that happens to be open while the mesh is rebuilt.
+	/// 색은 메시를 다시 만드는 동안 열려 있을 수 있는 시뮬레이션 스코프가 아니라
+	/// 지금 화면에 보이는 층에서 가져옵니다.
+	/// </summary>
+	[HarmonyPatch(typeof(MapTemperature), nameof(MapTemperature.GetCellExtraColor))]
+	public static class MapTemperature_GetCellExtraColor
+	{
+		public static void Prefix()
+		{
+			LogicalFloorsBridge.SampleViewFloor = true;
+		}
+
+		public static void Postfix()
+		{
+			LogicalFloorsBridge.SampleViewFloor = false;
+		}
+	}
+
 	[HarmonyPatch(typeof(MapTemperature), nameof(MapTemperature.GetCellBool))]
 	public static class MapTemperature_GetCellBool
 	{
@@ -23,7 +43,18 @@ namespace GridCellTemperature.Access
 		public static bool Prefix(MapTemperature __instance, int index, ref bool __result)
 		{
 			var map = (Map)mapFieldInfo.GetValue(__instance);
-			__result = !map.fogGrid.IsFogged(index);
+			if (LogicalFloorsBridge.IsViewFogged(map, index))
+			{
+				__result = false;
+				return false;
+			}
+
+			// Upper floors only color cells that belong to a room on the floor being viewed.
+			// Coloring every map cell paints wall and off-floor temperatures, so a cold room
+			// does not read as cold and stray hot cells show up as red and orange.
+			// 위층은 보고 있는 층의 방 칸만 칠합니다. 맵 전체를 칠하면 벽과 다른 층의
+			// 온도가 섞여서, 추운 방이 추워 보이지 않고 엉뚱한 칸이 빨강·주황으로 남습니다.
+			__result = TemperatureGrid.DrawsOverlayCell(map, index);
 			return false;
 		}
 	}

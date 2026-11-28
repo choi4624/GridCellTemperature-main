@@ -28,4 +28,9 @@
   <vacuumPassableExchangeCoeff>0.5</vacuumPassableExchangeCoeff>
   <impassableBuildingExchangeCoeff>1</impassableBuildingExchangeCoeff>
   <passableBuildingExchangeCoeff>0.35</passableBuildingExchangeCoeff>
+  <logicalFloorsStairHeatExchange>true</logicalFloorsStairHeatExchange>
+  <devShowOutdoorReservoir>true</devShowOutdoorReservoir>
+  <devShowOutdoorCell>true</devShowOutdoorCell>
+  <devShowFloorInfo>false</devShowFloorInfo>
+  <devShowFloorRegions>false</devShowFloorRegions>
 </SettingsDefaultsData>

@@ -75,8 +75,50 @@ namespace GridCellTemperature.Core
 				return;
 			}
 
+			// Logical Floors: a heat source sits on a building cell (not air). That cell keeps only
+			// wallDiffusivity of the heat and then barely exchanges with the room. Spread the heat
+			// into the open air next to it instead, on this floor only.
+			// Logical Floors: 열원은 건물 칸(비공기)에 있어서 열의 wallDiffusivity만 남고 방과 거의
+			// 섞이지 않습니다. 이 층에서만, 옆의 공기 칸으로 나눠 넣습니다.
+			if (!_airCellGrid[index.Value] && LogicalFloorsBridge.UsePerFloorTemperature(_map)
+				&& TrySpreadToAir(cell, energy))
+			{
+				return;
+			}
+
 			var baseHeatTransferCoefficient = Settings.baseHeatTransferCoefficient.Value;
 			_pushHeatGrid[index.Value] += energy / baseHeatTransferCoefficient * baseHeatTransferCoefficient;
+		}
+
+		private bool TrySpreadToAir(IntVec3 cell, float energy)
+		{
+			var size = _map.Size;
+			var count = 0;
+			foreach (var dir in GenAdj.CardinalDirections)
+			{
+				var n = CellToIndex(cell.x + dir.x, cell.z + dir.z, size);
+				if (n.HasValue && _airCellGrid[n.Value])
+				{
+					count++;
+				}
+			}
+
+			if (count == 0)
+			{
+				return false;
+			}
+
+			var share = energy / count;
+			foreach (var dir in GenAdj.CardinalDirections)
+			{
+				var n = CellToIndex(cell.x + dir.x, cell.z + dir.z, size);
+				if (n.HasValue && _airCellGrid[n.Value])
+				{
+					_pushHeatGrid[n.Value] += share;
+				}
+			}
+
+			return true;
 		}
 
 		public void PruneThermalSources()

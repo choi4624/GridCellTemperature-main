@@ -53,7 +53,7 @@ namespace GridCellTemperature.Access
 		/// </summary>
 		public static void OnMapExposeData(Map map)
 		{
-			var grid = TemperatureGrid.GetTemperatureGrid(map);
+			var grid = TemperatureGrid.PrimaryGrid(map);
 			if (grid == null)
 			{
 				return;
@@ -69,7 +69,7 @@ namespace GridCellTemperature.Access
 		/// </summary>
 		public static void OnMapFinalizeInit(Map map)
 		{
-			var grid = TemperatureGrid.GetTemperatureGrid(map);
+			var grid = TemperatureGrid.PrimaryGrid(map);
 			if (grid == null)
 			{
 				return;

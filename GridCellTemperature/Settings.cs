@@ -43,6 +43,11 @@ namespace GridCellTemperature
 		public static readonly Setting<float> vacuumPassableExchangeCoeff = new(nameof(vacuumPassableExchangeCoeff), 0.5f);
 		public static readonly Setting<float> impassableBuildingExchangeCoeff = new(nameof(impassableBuildingExchangeCoeff), 1f);
 		public static readonly Setting<float> passableBuildingExchangeCoeff = new(nameof(passableBuildingExchangeCoeff), 0.35f);
+		public static readonly Setting<bool> logicalFloorsStairHeatExchange = new(nameof(logicalFloorsStairHeatExchange), true);
+		public static readonly Setting<bool> devShowOutdoorReservoir = new(nameof(devShowOutdoorReservoir), true);
+		public static readonly Setting<bool> devShowOutdoorCell = new(nameof(devShowOutdoorCell), true);
+		public static readonly Setting<bool> devShowFloorInfo = new(nameof(devShowFloorInfo), false);
+		public static readonly Setting<bool> devShowFloorRegions = new(nameof(devShowFloorRegions), false);
 
 		private static IEnumerable<Setting> AllSettings
 		{
@@ -117,6 +122,11 @@ namespace GridCellTemperature
 			Apply(vacuumPassableExchangeCoeff, data.vacuumPassableExchangeCoeff, resetValues);
 			Apply(impassableBuildingExchangeCoeff, data.impassableBuildingExchangeCoeff, resetValues);
 			Apply(passableBuildingExchangeCoeff, data.passableBuildingExchangeCoeff, resetValues);
+			Apply(logicalFloorsStairHeatExchange, data.logicalFloorsStairHeatExchange, resetValues);
+			Apply(devShowOutdoorReservoir, data.devShowOutdoorReservoir, resetValues);
+			Apply(devShowOutdoorCell, data.devShowOutdoorCell, resetValues);
+			Apply(devShowFloorInfo, data.devShowFloorInfo, resetValues);
+			Apply(devShowFloorRegions, data.devShowFloorRegions, resetValues);
 		}
 
 		private static void Apply<T>(Setting<T> setting, T value, bool resetValues) where T : struct

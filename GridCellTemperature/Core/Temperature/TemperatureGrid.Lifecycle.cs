@@ -32,7 +32,7 @@ namespace GridCellTemperature.Core
 			{
 				temperatures[i] = outdoorTemperature;
 			}
-			foreach (var room in _map.regionGrid.AllRooms)
+			foreach (var room in SimulationRooms())
 			{
 				if (room.UsesOutdoorTemperature)
 				{
