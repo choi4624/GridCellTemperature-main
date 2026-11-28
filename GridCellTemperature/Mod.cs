@@ -131,14 +131,17 @@ namespace GridCellTemperature
 			listingSettings.CheckboxLabeled(
 				"GridCellTemperature.SettingsDevShowOutdoorCell".Translate(),
 				ref Settings.devShowOutdoorCell.Value);
+			listingSettings.CheckboxLabeled(
+				"GridCellTemperature.SettingsDevShowCellInfo".Translate(),
+				ref Settings.devShowCellInfo.Value);
+			listingSettings.CheckboxLabeled(
+				"GridCellTemperature.SettingsDevShowRegions".Translate(),
+				ref Settings.devShowRegions.Value);
 			if (logicalFloors)
 			{
 				listingSettings.CheckboxLabeled(
 					"GridCellTemperature.SettingsDevShowFloorInfo".Translate(),
 					ref Settings.devShowFloorInfo.Value);
-				listingSettings.CheckboxLabeled(
-					"GridCellTemperature.SettingsDevShowFloorRegions".Translate(),
-					ref Settings.devShowFloorRegions.Value);
 			}
 
 			listingSettings.EndScrollView(ref viewRect);

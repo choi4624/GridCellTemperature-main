@@ -375,21 +375,35 @@ namespace GridCellTemperature.Core
 		}
 
 		/// <summary>
-		/// Dev readout of a floor's region grid: cells with a region, valid, passable, with a
-		/// room, distinct rooms, and the updater state.
-		/// 층 구역 격자의 개발자 표시입니다. 구역이 있는 칸, 유효, 통행 가능, 방 있음, 방 개수,
-		/// 갱신기 상태를 보여 줍니다.
+		/// Dev readout of the region grid the temperature grid reads rooms from: cells with a
+		/// region, valid, passable, with a room, distinct rooms, and the updater state.
+		/// Without per-floor mode this is the map's own region grid.
+		/// 온도 그리드가 방을 읽는 구역 격자의 개발자 표시입니다. 구역이 있는 칸, 유효, 통행 가능,
+		/// 방 있음, 방 개수, 갱신기 상태를 보여 줍니다. 층별 모드가 아니면 맵 자체의 구역 격자입니다.
 		/// </summary>
-		public static string FloorRegionReport(Map map, int floor)
+		public static string RegionReport(Map map, int floor)
 		{
-			if (map == null || !Ensure())
+			if (map == null)
 			{
 				return "-";
 			}
 
-			var grid = TryManager<RegionGrid>(map, floor, "regionGrid");
-			var updater = TryManager<RegionAndRoomUpdater>(map, floor, "regionAndRoomUpdater");
-			var dirtyer = TryManager<RegionDirtyer>(map, floor, "regionDirtyer");
+			RegionGrid grid;
+			RegionAndRoomUpdater updater;
+			RegionDirtyer dirtyer;
+			if (UsePerFloorTemperature(map))
+			{
+				grid = TryManager<RegionGrid>(map, floor, "regionGrid");
+				updater = TryManager<RegionAndRoomUpdater>(map, floor, "regionAndRoomUpdater");
+				dirtyer = TryManager<RegionDirtyer>(map, floor, "regionDirtyer");
+			}
+			else
+			{
+				grid = map.regionGrid;
+				updater = map.regionAndRoomUpdater;
+				dirtyer = map.regionDirtyer;
+			}
+
 			var direct = RawRegions(grid);
 			int withRegion = 0, valid = 0, passable = 0, withRoom = 0;
 			var rooms = new HashSet<Room>();
@@ -426,7 +440,7 @@ namespace GridCellTemperature.Core
 			}
 
 			return string.Format(
-				"GridCellTemperature.DevFloorRegionLine".Translate().RawText,
+				"GridCellTemperature.DevRegionLine".Translate().RawText,
 				withRegion,
 				valid,
 				passable,
@@ -434,8 +448,30 @@ namespace GridCellTemperature.Core
 				rooms.Count,
 				updater == null ? "-" : updater.Enabled ? "on" : "off",
 				updater == null ? "-" : UpdaterInitialized(updater) ? "y" : "n",
-				dirtyer == null ? "-" : dirtyer.AnyDirty ? "y" : "n",
-				ReferenceEquals(grid, map.regionGrid) ? "y" : "n");
+				dirtyer == null ? "-" : dirtyer.AnyDirty ? "y" : "n");
+		}
+
+		/// <summary>
+		/// Logical Floors only: the floor this grid simulates, the floor on screen, whether
+		/// per-floor mode is on, and whether this floor's region grid is the one map.regionGrid
+		/// points to right now.
+		/// Logical Floors 전용입니다. 이 그리드가 계산하는 층, 화면의 층, 층별 모드 여부,
+		/// 이 층 구역 격자가 지금 map.regionGrid와 같은지를 보여 줍니다.
+		/// </summary>
+		public static string FloorReport(Map map, int floor)
+		{
+			if (map == null || !Ensure())
+			{
+				return "-";
+			}
+
+			var grid = TryManager<RegionGrid>(map, floor, "regionGrid");
+			return string.Format(
+				"GridCellTemperature.DevFloorLine".Translate().RawText,
+				floor,
+				ViewFloor(map),
+				UsePerFloorTemperature(map) ? "on" : "off",
+				grid == null ? "-" : ReferenceEquals(grid, map.regionGrid) ? "y" : "n");
 		}
 
 		public static string TerrainName(Map map, int floor, IntVec3 cell)

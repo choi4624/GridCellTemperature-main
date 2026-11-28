@@ -46,8 +46,9 @@ namespace GridCellTemperature
 		public static readonly Setting<bool> logicalFloorsStairHeatExchange = new(nameof(logicalFloorsStairHeatExchange), true);
 		public static readonly Setting<bool> devShowOutdoorReservoir = new(nameof(devShowOutdoorReservoir), true);
 		public static readonly Setting<bool> devShowOutdoorCell = new(nameof(devShowOutdoorCell), true);
+		public static readonly Setting<bool> devShowCellInfo = new(nameof(devShowCellInfo), true);
+		public static readonly Setting<bool> devShowRegions = new(nameof(devShowRegions), false);
 		public static readonly Setting<bool> devShowFloorInfo = new(nameof(devShowFloorInfo), false);
-		public static readonly Setting<bool> devShowFloorRegions = new(nameof(devShowFloorRegions), false);
 
 		private static IEnumerable<Setting> AllSettings
 		{
@@ -125,8 +126,9 @@ namespace GridCellTemperature
 			Apply(logicalFloorsStairHeatExchange, data.logicalFloorsStairHeatExchange, resetValues);
 			Apply(devShowOutdoorReservoir, data.devShowOutdoorReservoir, resetValues);
 			Apply(devShowOutdoorCell, data.devShowOutdoorCell, resetValues);
+			Apply(devShowCellInfo, data.devShowCellInfo, resetValues);
+			Apply(devShowRegions, data.devShowRegions, resetValues);
 			Apply(devShowFloorInfo, data.devShowFloorInfo, resetValues);
-			Apply(devShowFloorRegions, data.devShowFloorRegions, resetValues);
 		}
 
 		private static void Apply<T>(Setting<T> setting, T value, bool resetValues) where T : struct

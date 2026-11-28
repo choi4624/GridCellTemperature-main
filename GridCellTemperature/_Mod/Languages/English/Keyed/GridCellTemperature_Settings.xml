@@ -31,7 +31,8 @@
   <GridCellTemperature.SettingsDevReadoutHeader>Dev mode temperature readout</GridCellTemperature.SettingsDevReadoutHeader>
   <GridCellTemperature.SettingsDevShowOutdoorReservoir>Outdoor equilibrium / heat capacity</GridCellTemperature.SettingsDevShowOutdoorReservoir>
   <GridCellTemperature.SettingsDevShowOutdoorCell>Outdoor offset / cell / outdoor temperature</GridCellTemperature.SettingsDevShowOutdoorCell>
-  <GridCellTemperature.SettingsDevShowFloorInfo>Floor info (rooms, cell kind, roof, terrain)</GridCellTemperature.SettingsDevShowFloorInfo>
-  <GridCellTemperature.SettingsDevShowFloorRegions>Floor region diagnostics (regions, rooms, updater state)</GridCellTemperature.SettingsDevShowFloorRegions>
+  <GridCellTemperature.SettingsDevShowCellInfo>Cell info (rooms, cell kind, roof, terrain, ticks)</GridCellTemperature.SettingsDevShowCellInfo>
+  <GridCellTemperature.SettingsDevShowRegions>Room detection diagnostics (regions, rooms, updater state)</GridCellTemperature.SettingsDevShowRegions>
+  <GridCellTemperature.SettingsDevShowFloorInfo>Logical Floors floor info (current floor, view floor, per-floor mode)</GridCellTemperature.SettingsDevShowFloorInfo>
 
 </LanguageData>

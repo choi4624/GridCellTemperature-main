@@ -15,8 +15,12 @@
 
   <GridCellTemperature.DevOutdoorTemperatureLine1>Eq: {0} / Cap: {1}</GridCellTemperature.DevOutdoorTemperatureLine1>
   <GridCellTemperature.DevOutdoorTemperatureLine2>Δ: {0} / Cell: {1} / Outdoor: {2}</GridCellTemperature.DevOutdoorTemperatureLine2>
-  <GridCellTemperature.DevFloorLine>F{0} / rooms {1} / air {2}+{3} / {4} / roof {5} / {6} / ticks {7}</GridCellTemperature.DevFloorLine>
-  <GridCellTemperature.DevFloorRegionLine>regions {0} valid {1} pass {2} roomCells {3} rooms {4} / upd {5} init {6} dirty {7} sameAsGround {8}</GridCellTemperature.DevFloorRegionLine>
+  <GridCellTemperature.DevCellLine>rooms {0} / air {1}+{2} / {3} / roof {4} / {5} / ticks {6}</GridCellTemperature.DevCellLine>
+  <GridCellTemperature.DevRegionLine>regions {0} valid {1} pass {2} roomCells {3} rooms {4} / upd {5} init {6} dirty {7}</GridCellTemperature.DevRegionLine>
+  <GridCellTemperature.DevFloorLine>F{0} / view F{1} / per-floor {2} / sameAsGround {3}</GridCellTemperature.DevFloorLine>
+  <GridCellTemperature.DevRoofNone>none</GridCellTemperature.DevRoofNone>
+  <GridCellTemperature.DevRoofThin>thin</GridCellTemperature.DevRoofThin>
+  <GridCellTemperature.DevRoofThick>thick</GridCellTemperature.DevRoofThick>
   <GridCellTemperature.DevCellAir>air</GridCellTemperature.DevCellAir>
   <GridCellTemperature.DevCellOutdoor>outdoor air</GridCellTemperature.DevCellOutdoor>
   <GridCellTemperature.DevCellWall>wall</GridCellTemperature.DevCellWall>

@@ -63,20 +63,19 @@ namespace GridCellTemperature.Core
 					__result += "\n" + GetDevOutdoorCellString(cellTemperature);
 				}
 
-				var perFloor = LogicalFloorsBridge.UsePerFloorTemperature(_map);
-				if (perFloor && Settings.devShowFloorInfo.Value)
+				if (Settings.devShowCellInfo.Value)
 				{
-					__result += "\n" + GetDevFloorDebugString(c);
+					__result += "\n" + GetDevCellDebugString(c);
 				}
 
-				if (perFloor && Settings.devShowFloorRegions.Value)
+				if (Settings.devShowRegions.Value)
 				{
 					var frame = Time.frameCount;
 					if (_regionReport == null || frame - _regionReportFrame >= 60)
 					{
 						try
 						{
-							_regionReport = LogicalFloorsBridge.FloorRegionReport(_map, _floor);
+							_regionReport = LogicalFloorsBridge.RegionReport(_map, _floor);
 						}
 						catch (System.Exception e)
 						{
@@ -88,16 +87,21 @@ namespace GridCellTemperature.Core
 
 					__result += "\n" + _regionReport;
 				}
+
+				if (Settings.devShowFloorInfo.Value && LogicalFloorsBridge.IsModLoaded)
+				{
+					__result += "\n" + LogicalFloorsBridge.FloorReport(_map, _floor);
+				}
 			}
 		}
 
 		/// <summary>
-		/// Dev readout for Logical Floors maps: which floor grid is shown, how many rooms and air
-		/// cells it found, how the cell under the mouse is classified, and whether it is simulated.
-		/// Logical Floors 맵 개발자 표시입니다. 표시 중인 층 그리드, 찾은 방과 공기 칸 수,
-		/// 마우스 칸의 분류, 그리고 시뮬레이션이 돌고 있는지를 보여 줍니다.
+		/// Dev readout of this grid: rooms and air cells it found, how the cell under the mouse is
+		/// classified, its roof and terrain, and how many ticks have run. Floor independent.
+		/// 이 그리드의 개발자 표시입니다. 찾은 방과 공기 칸 수, 마우스 칸의 분류, 지붕과 지형,
+		/// 진행된 틱 수를 보여 줍니다. 층과 무관합니다.
 		/// </summary>
-		private string GetDevFloorDebugString(IntVec3 c)
+		private string GetDevCellDebugString(IntVec3 c)
 		{
 			var index = CellIndicesUtility.CellToIndex(c, _map.Size.x);
 			var kind = _outdoorCellGrid[index]
@@ -105,20 +109,37 @@ namespace GridCellTemperature.Core
 				: _airCellGrid[index]
 					? "GridCellTemperature.DevCellAir".Translate().RawText
 					: "GridCellTemperature.DevCellWall".Translate().RawText;
-			var roof = _hasFloorSnapshot && _roofKinds != null && index < _roofKinds.Length
-				? _roofKinds[index].ToString()
-				: "-";
 
 			return string.Format(
-				"GridCellTemperature.DevFloorLine".Translate().RawText,
-				_floor,
+				"GridCellTemperature.DevCellLine".Translate().RawText,
 				_roomTemperatures.Count,
 				_indoorCellCount,
 				_outdoorCellCount,
 				kind,
-				roof,
+				DevRoofName(index),
 				LogicalFloorsBridge.TerrainName(_map, _floor, c),
 				_simTicks);
+		}
+
+		private string DevRoofName(int index)
+		{
+			int kind;
+			if (_hasFloorSnapshot && _roofKinds != null && index < _roofKinds.Length)
+			{
+				kind = _roofKinds[index];
+			}
+			else
+			{
+				var roof = _map.roofGrid.RoofAt(index);
+				kind = roof == null ? 0 : roof.isThickRoof ? 2 : 1;
+			}
+
+			return kind switch
+			{
+				2 => "GridCellTemperature.DevRoofThick".Translate().RawText,
+				1 => "GridCellTemperature.DevRoofThin".Translate().RawText,
+				_ => "GridCellTemperature.DevRoofNone".Translate().RawText,
+			};
 		}
 
 		private string GetDevOutdoorReservoirString()

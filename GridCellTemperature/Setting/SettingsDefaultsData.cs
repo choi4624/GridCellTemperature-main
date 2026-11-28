@@ -28,7 +28,8 @@ namespace GridCellTemperature
 		public bool logicalFloorsStairHeatExchange = true;
 		public bool devShowOutdoorReservoir = true;
 		public bool devShowOutdoorCell = true;
+		public bool devShowCellInfo = true;
+		public bool devShowRegions = false;
 		public bool devShowFloorInfo = false;
-		public bool devShowFloorRegions = false;
 	}
 }

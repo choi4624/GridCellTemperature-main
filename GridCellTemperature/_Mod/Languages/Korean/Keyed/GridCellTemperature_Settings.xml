@@ -31,7 +31,8 @@
   <GridCellTemperature.SettingsDevReadoutHeader>개발자 모드 온도 표시 항목</GridCellTemperature.SettingsDevReadoutHeader>
   <GridCellTemperature.SettingsDevShowOutdoorReservoir>실외 평형 온도 / 열용량</GridCellTemperature.SettingsDevShowOutdoorReservoir>
   <GridCellTemperature.SettingsDevShowOutdoorCell>실외 증감 / 셀 온도 / 실외 온도</GridCellTemperature.SettingsDevShowOutdoorCell>
-  <GridCellTemperature.SettingsDevShowFloorInfo>층 정보 (방 수, 칸 분류, 지붕, 지형)</GridCellTemperature.SettingsDevShowFloorInfo>
-  <GridCellTemperature.SettingsDevShowFloorRegions>층 구역 진단 (구역, 방, 갱신기 상태)</GridCellTemperature.SettingsDevShowFloorRegions>
+  <GridCellTemperature.SettingsDevShowCellInfo>칸 정보 (방 수, 칸 분류, 지붕, 지형, 틱)</GridCellTemperature.SettingsDevShowCellInfo>
+  <GridCellTemperature.SettingsDevShowRegions>방 인식 진단 (구역, 방, 갱신기 상태)</GridCellTemperature.SettingsDevShowRegions>
+  <GridCellTemperature.SettingsDevShowFloorInfo>Logical Floors 층 정보 (현재 층, 보는 층, 층별 모드)</GridCellTemperature.SettingsDevShowFloorInfo>
 
 </LanguageData>

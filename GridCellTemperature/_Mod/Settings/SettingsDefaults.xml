@@ -31,6 +31,7 @@
   <logicalFloorsStairHeatExchange>true</logicalFloorsStairHeatExchange>
   <devShowOutdoorReservoir>true</devShowOutdoorReservoir>
   <devShowOutdoorCell>true</devShowOutdoorCell>
+  <devShowCellInfo>true</devShowCellInfo>
+  <devShowRegions>false</devShowRegions>
   <devShowFloorInfo>false</devShowFloorInfo>
-  <devShowFloorRegions>false</devShowFloorRegions>
 </SettingsDefaultsData>
