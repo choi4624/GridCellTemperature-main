@@ -224,7 +224,14 @@ namespace GridCellTemperature.Core
 				_currentIndex = (_currentIndex + 1) % 2;
 			}
 
-			AbsorbOutdoorCellHeat(ventLeakedHeat);
+			float directOutdoorHeat;
+			lock (_outdoorHeatLock)
+			{
+				directOutdoorHeat = _pendingOutdoorHeat;
+				_pendingOutdoorHeat = 0f;
+			}
+
+			AbsorbOutdoorCellHeat(ventLeakedHeat + directOutdoorHeat);
 			_dataLock = false;
 
 			InvalidateRoomTemperatureReadCache();

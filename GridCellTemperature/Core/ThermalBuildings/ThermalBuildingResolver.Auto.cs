@@ -187,6 +187,9 @@ namespace GridCellTemperature.Core
 
 		/// <summary>
 		/// Buildings that thermally bridge both sides of a wall tile (vents, coolers, over-wall variants).
+		/// <c>canPlaceOverWall</c> alone is not enough: non-edifice overlays such as chemfuel wall lights
+		/// sit on the wall and leave the wall as the seal. Treating them as bridges opens that cell
+		/// at vent conductance while the light is switched on, so the cell cools toward outdoors.
 		/// </summary>
 		private static bool IsThroughWallThermalBuilding(Building building)
 		{
@@ -195,7 +198,8 @@ namespace GridCellTemperature.Core
 				return true;
 			}
 
-			return building.def.building?.canPlaceOverWall == true;
+			var props = building.def.building;
+			return props?.canPlaceOverWall == true && props.isEdifice;
 		}
 
 		public static bool IsBuildingOnTop(ThingDef def) =>

@@ -33,6 +33,31 @@ namespace GridCellTemperature.Access
 			return size.x >= 2 || size.z >= 2 ? 2 : 1;
 		}
 
+		/// <summary>
+		/// EN: True when the exhaust tile has no roof. With Logical Floors the roof is read from the
+		/// floor the exhaust tile actually belongs to, not whichever floor is currently on screen.
+		/// KO: 배기 칸에 지붕이 없으면 true입니다. Logical Floors에서는 화면에 보이는 층이 아니라
+		/// 배기 칸이 실제로 속한 층의 지붕을 읽습니다.
+		/// </summary>
+		private static bool IsExhaustTileUnroofed(Map map, Building_Cooler cooler, IntVec3 cell)
+		{
+			if (map == null || !cell.InBounds(map))
+			{
+				return false;
+			}
+
+			if (!LogicalFloorsBridge.UsePerFloorTemperature(map))
+			{
+				return map.roofGrid.RoofAt(cell) == null;
+			}
+
+			var floor = LogicalFloorsBridge.CellFloor(map, LogicalFloorsBridge.FloorOf(cooler), cell);
+			using (LogicalFloorsBridge.UseFloorFields(map, floor))
+			{
+				return map.roofGrid.RoofAt(cell) == null;
+			}
+		}
+
 		public static bool Prefix(Building_Cooler __instance)
 		{
 			var compPowerTrader = __instance.compPowerTrader;
@@ -64,8 +89,25 @@ namespace GridCellTemperature.Access
 					: -compTempControl.Props.energyPerSecond;
 				var exhaustMultiplier = ext?.heatingPerSecond > 0f ? ext.heatingPerSecond / coolPerSecond : 1.25f;
 				var energy = coolPerSecond * 4.1666665f;
+				var exhaustEnergy = energy * exhaustMultiplier;
 				TemperatureGrid.PushHeatFrom(__instance, intVec, -energy);
-				TemperatureGrid.PushHeatFrom(__instance, intVec2, energy * exhaustMultiplier);
+
+				// EN: Unroofed exhaust tile: the cooled amount (1.0x) is sent quickly to the outdoor
+				// reservoir (the map), and only the remainder (the power work, e.g. 0.25x) warms the
+				// tile. Roofed exhaust tile: the full exhaust stays on the tile, as in a sealed space.
+				// KO: 지붕이 없는 배기 칸은 냉각량(1.0배)만큼을 실외 저장소(맵)로 빠르게 보내고,
+				// 나머지(전력 일, 예: 0.25배)만 칸에 남깁니다. 지붕이 있는 배기 칸은 닫힌 공간처럼
+				// 배기 전체를 그 칸이 그대로 받습니다.
+				if (IsExhaustTileUnroofed(map, __instance, intVec2))
+				{
+					var ventedEnergy = energy < exhaustEnergy ? energy : exhaustEnergy;
+					TemperatureGrid.PushOutdoorHeatFrom(__instance, intVec2, ventedEnergy);
+					TemperatureGrid.PushHeatFrom(__instance, intVec2, exhaustEnergy - ventedEnergy);
+				}
+				else
+				{
+					TemperatureGrid.PushHeatFrom(__instance, intVec2, exhaustEnergy);
+				}
 
 				compPowerTrader.PowerOutput = 0f - compPowerTrader.Props.PowerConsumption;
 			}

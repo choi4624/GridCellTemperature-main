@@ -40,6 +40,32 @@ namespace GridCellTemperature.Core
 			grid?.PushHeat(cell, energy);
 		}
 
+		/// <summary>
+		/// [EN] Sends heat straight into the shared outdoor reservoir instead of a single cell, so it
+		/// does not pile up on one tile. Used for vented (roofed) cooler exhaust.
+		/// [KR] 한 칸에 쌓이지 않고 공유 실외 저장소로 바로 들어가는 열입니다. 지붕이 있는 냉방기의
+		/// 배기 열에 사용합니다.
+		/// </summary>
+		public static void PushOutdoorHeatFrom(Thing source, IntVec3 cell, float energy)
+		{
+			var map = source?.Map;
+			if (map == null || energy == 0f)
+			{
+				return;
+			}
+
+			var grid = GridForHeat(map, source, cell);
+			grid?.PushOutdoorHeat(energy);
+		}
+
+		public void PushOutdoorHeat(float energy)
+		{
+			lock (_outdoorHeatLock)
+			{
+				_pendingOutdoorHeat += energy;
+			}
+		}
+
 		private static TemperatureGrid GridForHeat(Map map, Thing source, IntVec3 cell)
 		{
 			if (!LogicalFloorsBridge.UsePerFloorTemperature(map))

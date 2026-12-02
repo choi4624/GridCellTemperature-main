@@ -48,6 +48,13 @@ namespace GridCellTemperature.Core
 
 		private readonly Queue<(IntVec3 cell, float energy)> _pushHeatWaitQueue = [];
 
+		// [EN] Heat sent straight to the outdoor reservoir (e.g. vented cooler exhaust). Written on
+		// the main thread, drained by AsyncSimulationTick under this lock.
+		// [KR] 실외 저장소로 바로 보내는 열(예: 지붕 있는 냉방기의 배기 열)입니다. 메인 스레드에서
+		// 쌓이고, AsyncSimulationTick이 이 잠금 아래에서 비웁니다.
+		private readonly object _outdoorHeatLock = new();
+		private float _pendingOutdoorHeat = 0f;
+
 		private int _currentIndex = 0;
 
 		private readonly Map _map;
