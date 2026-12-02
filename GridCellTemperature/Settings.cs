@@ -43,6 +43,9 @@ namespace GridCellTemperature
 		public static readonly Setting<float> vacuumPassableExchangeCoeff = new(nameof(vacuumPassableExchangeCoeff), 0.5f);
 		public static readonly Setting<float> impassableBuildingExchangeCoeff = new(nameof(impassableBuildingExchangeCoeff), 1f);
 		public static readonly Setting<float> passableBuildingExchangeCoeff = new(nameof(passableBuildingExchangeCoeff), 0.35f);
+		public static readonly Setting<int> thermostatVentStyle = new(nameof(thermostatVentStyle), 0);
+		public static readonly Setting<bool> vanillaVentThermostat = new(nameof(vanillaVentThermostat), false);
+		public static readonly Setting<float> vanillaVentTargetTemperature = new(nameof(vanillaVentTargetTemperature), 21f);
 		public static readonly Setting<bool> logicalFloorsStairHeatExchange = new(nameof(logicalFloorsStairHeatExchange), true);
 		public static readonly Setting<bool> devShowOutdoorReservoir = new(nameof(devShowOutdoorReservoir), true);
 		public static readonly Setting<bool> devShowOutdoorCell = new(nameof(devShowOutdoorCell), true);
@@ -123,6 +126,9 @@ namespace GridCellTemperature
 			Apply(vacuumPassableExchangeCoeff, data.vacuumPassableExchangeCoeff, resetValues);
 			Apply(impassableBuildingExchangeCoeff, data.impassableBuildingExchangeCoeff, resetValues);
 			Apply(passableBuildingExchangeCoeff, data.passableBuildingExchangeCoeff, resetValues);
+			Apply(thermostatVentStyle, data.thermostatVentStyle, resetValues);
+			Apply(vanillaVentThermostat, data.vanillaVentThermostat, resetValues);
+			Apply(vanillaVentTargetTemperature, data.vanillaVentTargetTemperature, resetValues);
 			Apply(logicalFloorsStairHeatExchange, data.logicalFloorsStairHeatExchange, resetValues);
 			Apply(devShowOutdoorReservoir, data.devShowOutdoorReservoir, resetValues);
 			Apply(devShowOutdoorCell, data.devShowOutdoorCell, resetValues);

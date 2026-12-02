@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using Verse;
@@ -12,6 +13,16 @@ namespace GridCellTemperature.Core
 	// 생성되기 전, PreSimulationTick 중 메인 스레드에서 실행됩니다.
 	public partial class TemperatureGrid
 	{
+		// [EN] Vents currently held closed by their thermostat (rebuilt every sim tick).
+		// [KR] 온도 조절에 의해 현재 닫혀 있는 환풍구 (매 시뮬레이션 틱마다 재계산).
+		private readonly HashSet<Building> _thermostatClosedVents = new HashSet<Building>();
+
+		/// <summary>
+		/// [EN] True if this vent is thermostat-controlled and currently closed by its target temperature.
+		/// [KR] 이 환풍구가 목표 온도 조절에 의해 현재 닫혀 있는지 여부입니다.
+		/// </summary>
+		public bool IsThermostatClosed(Building building) => _thermostatClosedVents.Contains(building);
+
 		/// <summary>
 		/// [EN] Recomputes all vent links from currently registered vent buildings, unions rooms
 		/// connected by indoor-indoor links, and tracks which room roots leak to the outdoors.
@@ -23,6 +34,7 @@ namespace GridCellTemperature.Core
 			_ventLinks.Clear();
 			_roomUnionParent.Clear();
 			_outdoorLeakingRoomRoots.Clear();
+			_thermostatClosedVents.Clear();
 
 			_ventBuildings.RemoveWhere(b => b == null || !b.Spawned);
 
@@ -98,6 +110,16 @@ namespace GridCellTemperature.Core
 
 			if (!sideA.HasValue || !sideB.HasValue)
 			{
+				return false;
+			}
+
+			// [EN] Temperature-controlled vents (any mod or vanilla opt-in) only link while the thermostat is open.
+			// [KR] 온도 조절 환풍구(모드 환풍구 또는 바닐라 옵트인)는 온도 조절이 열려 있을 때만 링크합니다.
+			if (ThermalBuildingUtil.TryEvaluateThermostat(
+				    building, GetTemperature(sideA.Value), GetTemperature(sideB.Value), out var thermostatOpen)
+			    && !thermostatOpen)
+			{
+				_thermostatClosedVents.Add(building);
 				return false;
 			}
 

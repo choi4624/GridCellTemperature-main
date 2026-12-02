@@ -25,6 +25,19 @@
   <GridCellTemperature.SettingsImpassableBuildingExchangeCoeff>통과 불가 건물 열교환</GridCellTemperature.SettingsImpassableBuildingExchangeCoeff>
   <GridCellTemperature.SettingsPassableBuildingExchangeCoeff>통과 가능 건물 열교환</GridCellTemperature.SettingsPassableBuildingExchangeCoeff>
 
+  <GridCellTemperature.SettingsThermostatHeader>온도 조절 환풍구</GridCellTemperature.SettingsThermostatHeader>
+  <GridCellTemperature.SettingsThermostatStyle>온도 조절 방식</GridCellTemperature.SettingsThermostatStyle>
+  <GridCellTemperature.ThermostatStyleName0>AutoVents</GridCellTemperature.ThermostatStyleName0>
+  <GridCellTemperature.ThermostatStyleName1>ProgrammableVents</GridCellTemperature.ThermostatStyleName1>
+  <GridCellTemperature.ThermostatStyleName2>난방 전용</GridCellTemperature.ThermostatStyleName2>
+  <GridCellTemperature.ThermostatStyleName3>냉방 전용</GridCellTemperature.ThermostatStyleName3>
+  <GridCellTemperature.ThermostatStyleDesc0>AutoVents 모드(Steam 2223332301 / 3528642656)와 같은 방식입니다. 빨간 쪽 온도가 목표와 반대쪽 온도 사이에 있으면 닫히므로, 평형화가 빨간 쪽을 목표로 움직일 때만 엽니다.</GridCellTemperature.ThermostatStyleDesc0>
+  <GridCellTemperature.ThermostatStyleDesc1>ProgrammableVents 모드(Steam 824131713)와 같은 방식입니다. 목표 온도가 두 쪽 사이에 있을 때만 엽니다. 두 쪽이 모두 목표보다 높거나 모두 낮으면 닫힙니다.</GridCellTemperature.ThermostatStyleDesc1>
+  <GridCellTemperature.ThermostatStyleDesc2>빨간 쪽이 목표보다 낮고 반대쪽이 더 따뜻할 때만 열어 빨간 쪽을 데웁니다. 지열이나 따뜻한 실외 공기로 방을 데울 때 유용합니다.</GridCellTemperature.ThermostatStyleDesc2>
+  <GridCellTemperature.ThermostatStyleDesc3>빨간 쪽이 목표보다 높고 반대쪽이 더 차가울 때만 열어 빨간 쪽을 식힙니다. 추운 실외 공기나 냉동고와 연결해 방을 식힐 때 유용합니다.</GridCellTemperature.ThermostatStyleDesc3>
+  <GridCellTemperature.SettingsVanillaVentThermostat>바닐라 환풍구에도 온도 조절 적용</GridCellTemperature.SettingsVanillaVentThermostat>
+  <GridCellTemperature.SettingsVanillaVentTargetTemperature>바닐라 환풍구 목표 온도 (°C)</GridCellTemperature.SettingsVanillaVentTargetTemperature>
+
   <GridCellTemperature.SettingsLogicalFloorsHeader>dd.Logical Floors 연동</GridCellTemperature.SettingsLogicalFloorsHeader>
   <GridCellTemperature.SettingsLogicalFloorsStairHeatExchange>계단·사다리로 층간 열교환</GridCellTemperature.SettingsLogicalFloorsStairHeatExchange>
 

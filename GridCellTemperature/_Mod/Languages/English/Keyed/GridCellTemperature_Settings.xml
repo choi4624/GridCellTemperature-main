@@ -25,6 +25,19 @@
   <GridCellTemperature.SettingsImpassableBuildingExchangeCoeff>Impassable building heat exchange</GridCellTemperature.SettingsImpassableBuildingExchangeCoeff>
   <GridCellTemperature.SettingsPassableBuildingExchangeCoeff>Passable building heat exchange</GridCellTemperature.SettingsPassableBuildingExchangeCoeff>
 
+  <GridCellTemperature.SettingsThermostatHeader>Temperature-controlled vents</GridCellTemperature.SettingsThermostatHeader>
+  <GridCellTemperature.SettingsThermostatStyle>Thermostat style</GridCellTemperature.SettingsThermostatStyle>
+  <GridCellTemperature.ThermostatStyleName0>AutoVents</GridCellTemperature.ThermostatStyleName0>
+  <GridCellTemperature.ThermostatStyleName1>ProgrammableVents</GridCellTemperature.ThermostatStyleName1>
+  <GridCellTemperature.ThermostatStyleName2>Heat only</GridCellTemperature.ThermostatStyleName2>
+  <GridCellTemperature.ThermostatStyleName3>Cool only</GridCellTemperature.ThermostatStyleName3>
+  <GridCellTemperature.ThermostatStyleDesc0>Like the AutoVents mod (Steam 2223332301 / 3528642656). Closes when the red side sits between the target and the other side, so it only opens when equalizing moves the red side toward the target.</GridCellTemperature.ThermostatStyleDesc0>
+  <GridCellTemperature.ThermostatStyleDesc1>Like the ProgrammableVents mod (Steam 824131713). Opens only when the target lies between the two sides. Closed when both sides are above or both below the target.</GridCellTemperature.ThermostatStyleDesc1>
+  <GridCellTemperature.ThermostatStyleDesc2>Opens only to warm the red side toward the target (red side colder than target and the other side warmer). Useful for heating rooms with geothermal or warm outdoor air.</GridCellTemperature.ThermostatStyleDesc2>
+  <GridCellTemperature.ThermostatStyleDesc3>Opens only to cool the red side toward the target (red side warmer than target and the other side colder). Useful for cooling rooms with cold outdoor air or freezers.</GridCellTemperature.ThermostatStyleDesc3>
+  <GridCellTemperature.SettingsVanillaVentThermostat>Apply thermostat to vanilla vents</GridCellTemperature.SettingsVanillaVentThermostat>
+  <GridCellTemperature.SettingsVanillaVentTargetTemperature>Vanilla vent target temperature (°C)</GridCellTemperature.SettingsVanillaVentTargetTemperature>
+
   <GridCellTemperature.SettingsLogicalFloorsHeader>dd.Logical Floors integration</GridCellTemperature.SettingsLogicalFloorsHeader>
   <GridCellTemperature.SettingsLogicalFloorsStairHeatExchange>Stairs and ladders exchange heat between floors</GridCellTemperature.SettingsLogicalFloorsStairHeatExchange>
 

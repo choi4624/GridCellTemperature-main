@@ -162,7 +162,7 @@ namespace GridCellTemperature.Core
 			return NameLooksLikeVent(def.defName) || NameLooksLikeVent(def.thingClass?.Name);
 		}
 
-		private static bool HasVentPlaceWorker(ThingDef def)
+		internal static bool HasVentPlaceWorker(ThingDef def)
 		{
 			var workers = def.placeWorkers;
 			if (workers == null)

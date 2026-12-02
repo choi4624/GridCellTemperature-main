@@ -50,6 +50,11 @@ namespace GridCellTemperature.Core
 					return "GridCellTemperature.ThermalVentInactive".Translate();
 				}
 
+				if (TemperatureGrid.GridForThing(building)?.IsThermostatClosed(building) == true)
+				{
+					return "GridCellTemperature.ThermalVentThermostatClosed".Translate();
+				}
+
 				// Logical Floors maps: the stored link can still say outdoors from the tick before
 				// rooms were visible, so read the floor's rooms directly. Otherwise keep the original.
 				// Logical Floors 맵에서는 방이 보이기 전 틱의 실외 판정이 저장돼 있을 수 있어 층의 방을 직접 읽습니다.

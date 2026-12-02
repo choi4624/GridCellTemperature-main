@@ -28,6 +28,9 @@
   <vacuumPassableExchangeCoeff>0.5</vacuumPassableExchangeCoeff>
   <impassableBuildingExchangeCoeff>1</impassableBuildingExchangeCoeff>
   <passableBuildingExchangeCoeff>0.35</passableBuildingExchangeCoeff>
+  <thermostatVentStyle>0</thermostatVentStyle>
+  <vanillaVentThermostat>false</vanillaVentThermostat>
+  <vanillaVentTargetTemperature>21</vanillaVentTargetTemperature>
   <logicalFloorsStairHeatExchange>true</logicalFloorsStairHeatExchange>
   <devShowOutdoorReservoir>true</devShowOutdoorReservoir>
   <devShowOutdoorCell>true</devShowOutdoorCell>

@@ -25,6 +25,9 @@ namespace GridCellTemperature
 		public float vacuumPassableExchangeCoeff = 0.5f;
 		public float impassableBuildingExchangeCoeff = 1f;
 		public float passableBuildingExchangeCoeff = 0.35f;
+		public int thermostatVentStyle = 0;
+		public bool vanillaVentThermostat = false;
+		public float vanillaVentTargetTemperature = 21f;
 		public bool logicalFloorsStairHeatExchange = true;
 		public bool devShowOutdoorReservoir = true;
 		public bool devShowOutdoorCell = true;

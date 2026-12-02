@@ -12,6 +12,7 @@
   <GridCellTemperature.ThermalVentIndoorOutdoor>환풍: 실내→야외 누출</GridCellTemperature.ThermalVentIndoorOutdoor>
   <GridCellTemperature.ThermalVentOutdoorOutdoor>환풍: 실외 고온→저온 교환</GridCellTemperature.ThermalVentOutdoorOutdoor>
   <GridCellTemperature.ThermalVentInactive>환풍: 비활성</GridCellTemperature.ThermalVentInactive>
+  <GridCellTemperature.ThermalVentThermostatClosed>환풍: 온도 조절로 닫힘</GridCellTemperature.ThermalVentThermostatClosed>
 
   <GridCellTemperature.DevOutdoorTemperatureLine1>평형: {0} / 용량: {1}</GridCellTemperature.DevOutdoorTemperatureLine1>
   <GridCellTemperature.DevOutdoorTemperatureLine2>증감: {0} / 셀: {1} / 실외: {2}</GridCellTemperature.DevOutdoorTemperatureLine2>

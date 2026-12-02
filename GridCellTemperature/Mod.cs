@@ -113,6 +113,28 @@ namespace GridCellTemperature
 				"GridCellTemperature.SettingsPassableBuildingExchangeCoeff".Translate(),
 				ref Settings.passableBuildingExchangeCoeff.Value, 0f, Settings.MaxBuildingExchangeCoeff, 0.001f);
 
+			listingSettings.Gap(6f);
+			listingSettings.Label("GridCellTemperature.SettingsThermostatHeader".Translate());
+			var styleCount = System.Enum.GetValues(typeof(ThermalBuildingUtil.ThermostatStyle)).Length;
+			var styleIndex = Settings.thermostatVentStyle.Value;
+			if (styleIndex < 0 || styleIndex >= styleCount)
+			{
+				styleIndex = 0;
+			}
+			if (listingSettings.ButtonText(
+				"GridCellTemperature.SettingsThermostatStyle".Translate() + ": "
+				+ ("GridCellTemperature.ThermostatStyleName" + styleIndex).Translate(), null, 1f))
+			{
+				Settings.thermostatVentStyle.Value = (styleIndex + 1) % styleCount;
+			}
+			listingSettings.Label(("GridCellTemperature.ThermostatStyleDesc" + styleIndex).Translate());
+			listingSettings.CheckboxLabeled(
+				"GridCellTemperature.SettingsVanillaVentThermostat".Translate(),
+				ref Settings.vanillaVentThermostat.Value);
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsVanillaVentTargetTemperature".Translate(),
+				ref Settings.vanillaVentTargetTemperature.Value, -50f, 60f, 1f);
+
 			var logicalFloors = LogicalFloorsBridge.IsModActive;
 			if (logicalFloors)
 			{
