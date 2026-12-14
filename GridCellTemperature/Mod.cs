@@ -25,7 +25,7 @@ namespace GridCellTemperature
 			GetSettings<Settings>();
 			var harmony = new Harmony("GridCellTemperature");
 			harmony.PatchAll();
-			GridCellTemperature.Core.LogicalFloorsBridge.InstallStairTemperaturePatch(harmony);
+			GridCellTemperature.Core.StairHeatExchanger.Install(harmony);
 
 			Mod.Log("Initialized");
 		}

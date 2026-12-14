@@ -78,8 +78,10 @@ namespace GridCellTemperature.Core
 				using (LogicalFloorsBridge.Enter(map, floors[i]))
 				using (LogicalFloorsBridge.UseFloorFields(map, floors[i]))
 				{
-					// ListerThings is shared, not stored per floor. The swapped thing grid has this floor's buildings.
-					// ListerThings는 층마다 따로 없습니다. 갈아 끼운 물건 그리드에 이 층의 건물이 있습니다.
+					// ListerThings is shared. Swapped thing grid holds this floor's buildings;
+					// RecomputeCell also reads map.thingGrid / edifice through those fields.
+					// ListerThings는 공용입니다. 갈아 끼운 물건 격자에 이 층 건물이 있고,
+					// RecomputeCell도 map.thingGrid / edifice를 그 필드로 읽습니다.
 					RefreshThingGrid(map);
 				}
 			}

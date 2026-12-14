@@ -144,6 +144,15 @@ namespace GridCellTemperature.Core
 		private int _outdoorCellCount = 0;
 		private int _overlayRoomCells = -1;
 
+		/// <summary>
+		/// Cells that participate in diffusion: room air/outdoor plus a 1-cell wall shell.
+		/// Void cells on sparse upper floors are excluded from the async loop.
+		/// 확산에 참여하는 칸: 방 공기·실외 + 벽 1칸 껍질. 위층 보이드는 비동기 루프에서 제외합니다.
+		/// </summary>
+		private int[] _activeCellIndices = System.Array.Empty<int>();
+		private bool[] _activeCellMark;
+		private int _activeCellCount = 0;
+
 		private static bool _isRunningSimulation = false;
 		private static float _tickStart = 0f;
 		private static float _tickTime = 0f;

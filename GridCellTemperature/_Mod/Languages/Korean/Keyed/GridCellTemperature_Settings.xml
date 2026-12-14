@@ -39,7 +39,7 @@
   <GridCellTemperature.SettingsVanillaVentTargetTemperature>바닐라 환풍구 목표 온도 (°C)</GridCellTemperature.SettingsVanillaVentTargetTemperature>
 
   <GridCellTemperature.SettingsLogicalFloorsHeader>dd.Logical Floors 연동</GridCellTemperature.SettingsLogicalFloorsHeader>
-  <GridCellTemperature.SettingsLogicalFloorsStairHeatExchange>계단·사다리로 층간 열교환</GridCellTemperature.SettingsLogicalFloorsStairHeatExchange>
+  <GridCellTemperature.SettingsLogicalFloorsStairHeatExchange>계단·사다리로 층간 열교환 (칸 PushHeat 열교환기)</GridCellTemperature.SettingsLogicalFloorsStairHeatExchange>
 
   <GridCellTemperature.SettingsDevReadoutHeader>개발자 모드 온도 표시 항목</GridCellTemperature.SettingsDevReadoutHeader>
   <GridCellTemperature.SettingsDevShowOutdoorReservoir>실외 평형 온도 / 열용량</GridCellTemperature.SettingsDevShowOutdoorReservoir>

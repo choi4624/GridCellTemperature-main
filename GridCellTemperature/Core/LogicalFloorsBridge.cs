@@ -27,9 +27,11 @@ namespace GridCellTemperature.Core
 		private static Func<Map, int, IntVec3, int> _cellFloor;
 		private static Func<Map, int[]> _floorsOf;
 		private static Func<Map, int, IDisposable> _enter;
-		private static Func<Map, object> _stateOf;
-		private static FieldInfo _viewFloorField;
+		private static Func<Map, int> _viewFloor;
+		private static Func<Map, int> _structureRevision;
 		private static MethodInfo _manager;
+		private static readonly Dictionary<(Type, string), Func<Map, int, object>> _managerGetters = new();
+		private static bool _eventsHooked;
 
 		[ThreadStatic]
 		public static bool SampleViewFloor;
@@ -38,46 +40,40 @@ namespace GridCellTemperature.Core
 		private static int _useFrame = int.MinValue;
 		private static bool _useValue;
 
+		private static int _floorsMapId = int.MinValue;
+		private static int[] _floorsCache;
+		private static int _floorsRevision = int.MinValue;
+
+		private static int _bundleMapId = int.MinValue;
+		private static int _bundleFloor = int.MinValue;
+		private static int _bundleRevision = int.MinValue;
+		private static FloorManagers _bundle;
+
+		private static int _fogMapId = int.MinValue;
+		private static int _fogFrame = int.MinValue;
+		private static int _fogView = int.MinValue;
+		private static FogGrid _fogGrid;
+
 		private static int _resMapId = int.MinValue;
 		private static object _resFrame;
 		private static int _resView = int.MinValue;
 		private static int _resFloor;
 
-		public static bool IsModLoaded => Ensure();
-
-		/// <summary>
-		/// Logical Floors' stair/ladder exchange mixes the room temperature at the two ends.
-		/// The setting turns only that temperature part off, making each floor a closed system.
-		/// Gas and vacuum exchange always run.
-		/// Logical Floors의 계단·사다리 교환은 양 끝 방의 온도를 섞습니다. 설정으로 그 온도
-		/// 부분만 끄면 각 층이 닫힌 계가 됩니다. 가스와 진공 교환은 항상 돕니다.
-		/// </summary>
-		public static void InstallStairTemperaturePatch(Harmony harmony)
+		private struct FloorManagers
 		{
-			if (ModLister.GetActiveModWithIdentifier("moont.dd.logicalfloors", true) == null)
-			{
-				return;
-			}
-
-			try
-			{
-				var stairType = AccessTools.TypeByName("LogicalFloors.StairAir");
-				var temperature = stairType == null ? null : AccessTools.DeclaredMethod(stairType, "Temperature");
-				if (temperature == null)
-				{
-					Mod.Warning("Logical Floors stair temperature exchange was not found; the stair heat exchange setting has no effect.");
-					return;
-				}
-
-				harmony.Patch(temperature, prefix: new HarmonyMethod(typeof(LogicalFloorsBridge), nameof(StairTemperatureGate)));
-			}
-			catch (Exception e)
-			{
-				Mod.Warning("Could not patch stair temperature exchange: " + e.Message);
-			}
+			public RegionGrid Regions;
+			public RoofGrid Roof;
+			public ThingGrid Things;
+			public EdificeGrid Edifice;
+			public TerrainGrid Terrain;
+			public RegionAndRoomUpdater Updater;
+			public RegionDirtyer Dirtyer;
+			public RegionMaker Maker;
+			public RegionLinkDatabase Links;
+			public FogGrid Fog;
 		}
 
-		private static bool StairTemperatureGate() => Settings.logicalFloorsStairHeatExchange.Value;
+		public static bool IsModLoaded => Ensure();
 
 		public static bool IsModActive =>
 			ModLister.GetActiveModWithIdentifier("moont.dd.logicalfloors", true) != null;
@@ -245,12 +241,23 @@ namespace GridCellTemperature.Core
 
 			try
 			{
+				// SDK: GetFloors allocates a fresh array each call; cache until StructureChanged.
+				var revision = _structureRevision != null ? _structureRevision(map) : int.MinValue;
+				if (_floorsMapId == map.uniqueID && _floorsCache != null
+				    && (_structureRevision == null || _floorsRevision == revision))
+				{
+					return _floorsCache;
+				}
+
 				var floors = _floorsOf(map);
 				if (floors == null || floors.Length == 0)
 				{
-					return new[] { 0 };
+					floors = new[] { 0 };
 				}
 
+				_floorsMapId = map.uniqueID;
+				_floorsRevision = revision;
+				_floorsCache = floors;
 				return floors;
 			}
 			catch (Exception e)
@@ -258,6 +265,48 @@ namespace GridCellTemperature.Core
 				Mod.Warning(e.ToString());
 				return new[] { 0 };
 			}
+		}
+
+		/// <summary>
+		/// Region grid for this floor without swapping map fields. Prefer this for room walks.
+		/// 맵 필드를 갈아 끼우지 않고 이 층의 구역 격자를 읽습니다. 방 순회에 씁니다.
+		/// </summary>
+		public static RegionGrid RegionGridFor(Map map, int floor)
+		{
+			if (map == null || !Ensure() || !UsePerFloorTemperature(map))
+			{
+				return map?.regionGrid;
+			}
+
+			return ResolveManagers(map, floor).Regions ?? map.regionGrid;
+		}
+
+		/// <summary>
+		/// Roof grid for this floor without swapping map fields.
+		/// 맵 필드를 갈아 끼우지 않고 이 층의 지붕 격자를 읽습니다.
+		/// </summary>
+		public static RoofGrid RoofGridFor(Map map, int floor)
+		{
+			if (map == null || !Ensure() || !UsePerFloorTemperature(map))
+			{
+				return map?.roofGrid;
+			}
+
+			return ResolveManagers(map, floor).Roof ?? map.roofGrid;
+		}
+
+		/// <summary>
+		/// Thing grid for this floor without swapping map fields.
+		/// 맵 필드를 갈아 끼우지 않고 이 층의 물건 격자를 읽습니다.
+		/// </summary>
+		public static ThingGrid ThingGridFor(Map map, int floor)
+		{
+			if (map == null || !Ensure() || !UsePerFloorTemperature(map))
+			{
+				return map?.thingGrid;
+			}
+
+			return ResolveManagers(map, floor).Things ?? map.thingGrid;
 		}
 
 		/// <summary>
@@ -393,9 +442,10 @@ namespace GridCellTemperature.Core
 			RegionDirtyer dirtyer;
 			if (UsePerFloorTemperature(map))
 			{
-				grid = TryManager<RegionGrid>(map, floor, "regionGrid");
-				updater = TryManager<RegionAndRoomUpdater>(map, floor, "regionAndRoomUpdater");
-				dirtyer = TryManager<RegionDirtyer>(map, floor, "regionDirtyer");
+				var managers = ResolveManagers(map, floor);
+				grid = managers.Regions;
+				updater = managers.Updater;
+				dirtyer = managers.Dirtyer;
 			}
 			else
 			{
@@ -465,7 +515,7 @@ namespace GridCellTemperature.Core
 				return "-";
 			}
 
-			var grid = TryManager<RegionGrid>(map, floor, "regionGrid");
+			var grid = ResolveManagers(map, floor).Regions;
 			return string.Format(
 				"GridCellTemperature.DevFloorLine".Translate().RawText,
 				floor,
@@ -481,7 +531,7 @@ namespace GridCellTemperature.Core
 				return "-";
 			}
 
-			var grid = (Ensure() ? TryManager<TerrainGrid>(map, floor, "terrainGrid") : null) ?? map.terrainGrid;
+			var grid = (Ensure() ? ResolveManagers(map, floor).Terrain : null) ?? map.terrainGrid;
 			return grid?.TerrainAt(cell)?.defName ?? "-";
 		}
 
@@ -492,13 +542,15 @@ namespace GridCellTemperature.Core
 				return 0;
 			}
 
-			var state = _stateOf(map);
-			if (state == null)
+			try
 			{
+				return _viewFloor(map);
+			}
+			catch (Exception e)
+			{
+				Mod.Warning(e.ToString());
 				return 0;
 			}
-
-			return (int)_viewFloorField.GetValue(state);
 		}
 
 		private static int _roomsMap = int.MinValue;
@@ -528,7 +580,7 @@ namespace GridCellTemperature.Core
 				return cell.GetRoom(map);
 			}
 
-			var regions = TryManager<RegionGrid>(map, floor, "regionGrid");
+			var regions = ResolveManagers(map, floor).Regions;
 			if (regions == null)
 			{
 				return null;
@@ -567,8 +619,17 @@ namespace GridCellTemperature.Core
 				return map.fogGrid.IsFogged(index);
 			}
 
-			var fog = TryManager<FogGrid>(map, ViewFloor(map), "fogGrid") ?? map.fogGrid;
-			return fog.IsFogged(index);
+			var frame = UnityEngine.Time.frameCount;
+			var view = ViewFloor(map);
+			if (_fogMapId != map.uniqueID || _fogFrame != frame || _fogView != view)
+			{
+				_fogMapId = map.uniqueID;
+				_fogFrame = frame;
+				_fogView = view;
+				_fogGrid = ResolveManagers(map, view).Fog ?? map.fogGrid;
+			}
+
+			return (_fogGrid ?? map.fogGrid).IsFogged(index);
 		}
 
 		/// <summary>
@@ -597,14 +658,15 @@ namespace GridCellTemperature.Core
 			_roomsFloor = floor;
 			_roomsFrame = frame;
 
-			var updater = TryManager<RegionAndRoomUpdater>(map, floor, "regionAndRoomUpdater");
+			var managers = ResolveManagers(map, floor);
+			var updater = managers.Updater;
 			if (updater == null)
 			{
 				return;
 			}
 
-			var regions = TryManager<RegionGrid>(map, floor, "regionGrid");
-			var dirtyer = TryManager<RegionDirtyer>(map, floor, "regionDirtyer");
+			var regions = managers.Regions;
+			var dirtyer = managers.Dirtyer;
 			var hasRooms = HasAnyRoom(regions);
 			var dirty = dirtyer != null && dirtyer.AnyDirty;
 			if (hasRooms && !dirty)
@@ -718,22 +780,16 @@ namespace GridCellTemperature.Core
 			var mapField = AccessTools.Field(frameType, "Map");
 			var floorOf = AccessTools.Method(floorsType, "Of", new[] { typeof(Thing) });
 			var cellFloor = AccessTools.Method(floorsType, "CellFloor", new[] { typeof(Map), typeof(int), typeof(IntVec3) });
-			var stateOf = AccessTools.Method(floorsType, "State", new[] { typeof(Map) });
 			var getFloors = AccessTools.Method(apiType, "GetFloors", new[] { typeof(Map) });
 			var enter = AccessTools.Method(apiType, "EnterFloor", new[] { typeof(Map), typeof(int) });
+			var viewFloor = AccessTools.Method(apiType, "GetViewFloor", new[] { typeof(Map) });
+			var structureRevision = AccessTools.Method(apiType, "GetStructureRevision", new[] { typeof(Map) });
 			var navigation = AccessTools.TypeByName("LogicalFloors.FloorNavigation");
 			_manager = navigation == null ? null : AccessTools.Method(navigation, "Manager");
 			if (frameGetter == null || effective == null || mapField == null || floorOf == null
-			    || cellFloor == null || stateOf == null || getFloors == null || enter == null || _manager == null)
+			    || cellFloor == null || getFloors == null || enter == null || viewFloor == null || _manager == null)
 			{
 				throw new InvalidOperationException("Logical Floors temperature API was not recognized.");
-			}
-
-			var stateType = stateOf.ReturnType;
-			_viewFloorField = AccessTools.Field(stateType, "viewFloor");
-			if (_viewFloorField == null || _viewFloorField.FieldType != typeof(int))
-			{
-				throw new InvalidOperationException("Logical Floors view floor field was not recognized.");
 			}
 
 			_getFrame = CreateStaticCallAsObject(frameGetter);
@@ -742,18 +798,107 @@ namespace GridCellTemperature.Core
 			_floorOf = (Func<Thing, int>)Delegate.CreateDelegate(typeof(Func<Thing, int>), floorOf);
 			_cellFloor = (Func<Map, int, IntVec3, int>)Delegate.CreateDelegate(typeof(Func<Map, int, IntVec3, int>), cellFloor);
 			_floorsOf = (Func<Map, int[]>)Delegate.CreateDelegate(typeof(Func<Map, int[]>), getFloors);
-			_stateOf = CreateMapCallAsObject(stateOf);
 			_enter = (Func<Map, int, IDisposable>)Delegate.CreateDelegate(typeof(Func<Map, int, IDisposable>), enter);
+			_viewFloor = (Func<Map, int>)Delegate.CreateDelegate(typeof(Func<Map, int>), viewFloor);
+			if (structureRevision != null)
+			{
+				_structureRevision = (Func<Map, int>)Delegate.CreateDelegate(typeof(Func<Map, int>), structureRevision);
+			}
+
+			HookFloorEvents();
 		}
 
-		private static Func<Map, object> CreateMapCallAsObject(MethodInfo method)
+		/// <summary>
+		/// SDK FloorEvents: drop floor-list and manager caches when structure or floors change.
+		/// SDK FloorEvents: 구조/층 변경 시 층 목록과 매니저 캐시를 버립니다.
+		/// </summary>
+		private static void HookFloorEvents()
 		{
-			var dynamic = new DynamicMethod("GctLf_" + method.Name, typeof(object), new[] { typeof(Map) }, typeof(LogicalFloorsBridge).Module, skipVisibility: true);
-			var il = dynamic.GetILGenerator();
-			il.Emit(OpCodes.Ldarg_0);
-			il.Emit(OpCodes.Call, method);
-			il.Emit(OpCodes.Ret);
-			return (Func<Map, object>)dynamic.CreateDelegate(typeof(Func<Map, object>));
+			if (_eventsHooked)
+			{
+				return;
+			}
+
+			var eventsType = AccessTools.TypeByName("LogicalFloors.API.FloorEvents");
+			if (eventsType == null)
+			{
+				return;
+			}
+
+			try
+			{
+				SubscribeMapEvent(eventsType, "StructureChanged", nameof(OnFloorMapInvalidated));
+				SubscribeMapEvent(eventsType, "MapRemoved", nameof(OnFloorMapInvalidated));
+				SubscribeMapFloorEvent(eventsType, "FloorCreated", nameof(OnFloorIdInvalidated));
+				SubscribeMapFloorEvent(eventsType, "FloorDeleted", nameof(OnFloorIdInvalidated));
+				_eventsHooked = true;
+			}
+			catch (Exception e)
+			{
+				Mod.Warning("Logical Floors event cache hooks were skipped: " + e.Message);
+			}
+		}
+
+		private static void SubscribeMapEvent(Type eventsType, string eventName, string handlerName)
+		{
+			var evt = eventsType.GetEvent(eventName, BindingFlags.Public | BindingFlags.Static);
+			var handler = AccessTools.Method(typeof(LogicalFloorsBridge), handlerName);
+			if (evt == null || handler == null)
+			{
+				return;
+			}
+
+			evt.AddEventHandler(null, Delegate.CreateDelegate(evt.EventHandlerType, handler));
+		}
+
+		private static void SubscribeMapFloorEvent(Type eventsType, string eventName, string handlerName)
+		{
+			var evt = eventsType.GetEvent(eventName, BindingFlags.Public | BindingFlags.Static);
+			var handler = AccessTools.Method(typeof(LogicalFloorsBridge), handlerName);
+			if (evt == null || handler == null)
+			{
+				return;
+			}
+
+			evt.AddEventHandler(null, Delegate.CreateDelegate(evt.EventHandlerType, handler));
+		}
+
+		private static void OnFloorMapInvalidated(Map map) => InvalidateFloorCaches(map);
+
+		private static void OnFloorIdInvalidated(Map map, int _) => InvalidateFloorCaches(map);
+
+		private static void InvalidateFloorCaches(Map map)
+		{
+			if (map == null)
+			{
+				_floorsMapId = int.MinValue;
+				_floorsCache = null;
+				_bundleMapId = int.MinValue;
+				_useMapId = int.MinValue;
+				_fogMapId = int.MinValue;
+				return;
+			}
+
+			if (_floorsMapId == map.uniqueID)
+			{
+				_floorsMapId = int.MinValue;
+				_floorsCache = null;
+			}
+
+			if (_bundleMapId == map.uniqueID)
+			{
+				_bundleMapId = int.MinValue;
+			}
+
+			if (_useMapId == map.uniqueID)
+			{
+				_useMapId = int.MinValue;
+			}
+
+			if (_fogMapId == map.uniqueID)
+			{
+				_fogMapId = int.MinValue;
+			}
 		}
 
 		private static Func<object> CreateStaticCallAsObject(MethodInfo method)
@@ -776,11 +921,50 @@ namespace GridCellTemperature.Core
 			return (Func<object, int>)dynamic.CreateDelegate(typeof(Func<object, int>));
 		}
 
+		private static FloorManagers ResolveManagers(Map map, int floor)
+		{
+			var revision = _structureRevision != null ? _structureRevision(map) : int.MinValue;
+			if (_bundleMapId == map.uniqueID && _bundleFloor == floor
+			    && (_structureRevision == null || _bundleRevision == revision))
+			{
+				return _bundle;
+			}
+
+			_bundle = new FloorManagers
+			{
+				Regions = TryManager<RegionGrid>(map, floor, "regionGrid"),
+				Roof = TryManager<RoofGrid>(map, floor, "roofGrid"),
+				Things = TryManager<ThingGrid>(map, floor, "thingGrid"),
+				Edifice = TryManager<EdificeGrid>(map, floor, "edificeGrid"),
+				Terrain = TryManager<TerrainGrid>(map, floor, "terrainGrid"),
+				Updater = TryManager<RegionAndRoomUpdater>(map, floor, "regionAndRoomUpdater"),
+				Dirtyer = TryManager<RegionDirtyer>(map, floor, "regionDirtyer"),
+				Maker = TryManager<RegionMaker>(map, floor, "regionMaker"),
+				Links = TryManager<RegionLinkDatabase>(map, floor, "regionLinkDatabase"),
+				Fog = TryManager<FogGrid>(map, floor, "fogGrid"),
+			};
+			_bundleMapId = map.uniqueID;
+			_bundleFloor = floor;
+			_bundleRevision = revision;
+			return _bundle;
+		}
+
 		private static T TryManager<T>(Map map, int floor, string field) where T : class
 		{
 			try
 			{
-				return _manager.MakeGenericMethod(typeof(T)).Invoke(null, new object[] { map, floor, field }) as T;
+				var key = (typeof(T), field);
+				if (!_managerGetters.TryGetValue(key, out var getter))
+				{
+					var closed = _manager.MakeGenericMethod(typeof(T));
+					var typed = (Func<Map, int, string, T>)Delegate.CreateDelegate(
+						typeof(Func<Map, int, string, T>), closed);
+					var captured = field;
+					getter = (m, f) => typed(m, f, captured);
+					_managerGetters[key] = getter;
+				}
+
+				return getter(map, floor) as T;
 			}
 			catch (Exception e)
 			{
@@ -805,19 +989,20 @@ namespace GridCellTemperature.Core
 			public FloorFieldScope(Map map, int floor)
 			{
 				_map = map;
-				// listerThings is not a per-floor field. Only the spatial grids Logical Floors actually stores.
-				// Room rebuild also reads regionAndRoomUpdater off the map, so that has to move with the region grid.
-				// listerThings는 층별 필드가 아닙니다. Logical Floors가 실제로 가진 공간 그리드만 바꿉니다.
-				// 방 갱신은 맵의 regionAndRoomUpdater를 읽으므로 구역 그리드와 함께 바꿔야 합니다.
-				_regions = Swap(map.regionGrid, TryManager<RegionGrid>(map, floor, "regionGrid"), value => map.regionGrid = value);
-				_roof = Swap(map.roofGrid, TryManager<RoofGrid>(map, floor, "roofGrid"), value => map.roofGrid = value);
-				_things = Swap(map.thingGrid, TryManager<ThingGrid>(map, floor, "thingGrid"), value => map.thingGrid = value);
-				_edifice = Swap(map.edificeGrid, TryManager<EdificeGrid>(map, floor, "edificeGrid"), value => map.edificeGrid = value);
-				_terrain = Swap(map.terrainGrid, TryManager<TerrainGrid>(map, floor, "terrainGrid"), value => map.terrainGrid = value);
-				_updater = Swap(map.regionAndRoomUpdater, TryManager<RegionAndRoomUpdater>(map, floor, "regionAndRoomUpdater"), value => map.regionAndRoomUpdater = value);
-				_dirtyer = Swap(map.regionDirtyer, TryManager<RegionDirtyer>(map, floor, "regionDirtyer"), value => map.regionDirtyer = value);
-				_maker = Swap(map.regionMaker, TryManager<RegionMaker>(map, floor, "regionMaker"), value => map.regionMaker = value);
-				_links = Swap(map.regionLinkDatabase, TryManager<RegionLinkDatabase>(map, floor, "regionLinkDatabase"), value => map.regionLinkDatabase = value);
+				// Resolve every manager once per structure revision, then swap map fields.
+				// listerThings is not a per-floor field. Room rebuild also reads regionAndRoomUpdater.
+				// 구조 리비전마다 매니저를 한 번만 풀고 맵 필드를 갈아 끼웁니다.
+				// listerThings는 층별 필드가 아닙니다. 방 갱신은 regionAndRoomUpdater도 읽습니다.
+				var managers = ResolveManagers(map, floor);
+				_regions = Swap(map.regionGrid, managers.Regions, value => map.regionGrid = value);
+				_roof = Swap(map.roofGrid, managers.Roof, value => map.roofGrid = value);
+				_things = Swap(map.thingGrid, managers.Things, value => map.thingGrid = value);
+				_edifice = Swap(map.edificeGrid, managers.Edifice, value => map.edificeGrid = value);
+				_terrain = Swap(map.terrainGrid, managers.Terrain, value => map.terrainGrid = value);
+				_updater = Swap(map.regionAndRoomUpdater, managers.Updater, value => map.regionAndRoomUpdater = value);
+				_dirtyer = Swap(map.regionDirtyer, managers.Dirtyer, value => map.regionDirtyer = value);
+				_maker = Swap(map.regionMaker, managers.Maker, value => map.regionMaker = value);
+				_links = Swap(map.regionLinkDatabase, managers.Links, value => map.regionLinkDatabase = value);
 			}
 
 			public void Dispose()

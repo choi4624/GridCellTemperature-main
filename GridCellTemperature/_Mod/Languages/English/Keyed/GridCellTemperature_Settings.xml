@@ -39,7 +39,7 @@
   <GridCellTemperature.SettingsVanillaVentTargetTemperature>Vanilla vent target temperature (°C)</GridCellTemperature.SettingsVanillaVentTargetTemperature>
 
   <GridCellTemperature.SettingsLogicalFloorsHeader>dd.Logical Floors integration</GridCellTemperature.SettingsLogicalFloorsHeader>
-  <GridCellTemperature.SettingsLogicalFloorsStairHeatExchange>Stairs and ladders exchange heat between floors</GridCellTemperature.SettingsLogicalFloorsStairHeatExchange>
+  <GridCellTemperature.SettingsLogicalFloorsStairHeatExchange>Stairs and ladders exchange heat between floors (cell PushHeat exchanger)</GridCellTemperature.SettingsLogicalFloorsStairHeatExchange>
 
   <GridCellTemperature.SettingsDevReadoutHeader>Dev mode temperature readout</GridCellTemperature.SettingsDevReadoutHeader>
   <GridCellTemperature.SettingsDevShowOutdoorReservoir>Outdoor equilibrium / heat capacity</GridCellTemperature.SettingsDevShowOutdoorReservoir>

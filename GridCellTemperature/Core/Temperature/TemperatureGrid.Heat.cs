@@ -23,6 +23,42 @@ namespace GridCellTemperature.Core
 		}
 
 		/// <summary>
+		/// Push heat onto an explicit Logical Floors floor (stair exchanger, etc.).
+		/// 지정한 Logical Floors 층에 열을 넣습니다 (계단 열교환기 등).
+		/// </summary>
+		public static void PushHeatOnFloor(Map map, int floor, IntVec3 cell, float energy)
+		{
+			if (map == null || energy == 0f)
+			{
+				return;
+			}
+
+			if (!LogicalFloorsBridge.UsePerFloorTemperature(map))
+			{
+				PushHeat(map, cell, energy);
+				return;
+			}
+
+			GetOrCreateFloor(map, floor)?.PushHeat(cell, energy);
+		}
+
+		public static float GetTemperatureOnFloor(Map map, int floor, IntVec3 cell)
+		{
+			if (map == null)
+			{
+				return 21f;
+			}
+
+			if (!LogicalFloorsBridge.UsePerFloorTemperature(map))
+			{
+				return GetTemperature(map, cell);
+			}
+
+			var grid = GetOrCreateFloor(map, floor);
+			return grid != null ? grid.GetTemperature(cell) : map.mapTemperature.OutdoorTemp;
+		}
+
+		/// <summary>
 		/// Heat from a building. Without Logical Floors this is the same as <see cref="PushHeat(Map, IntVec3, float)"/>.
 		/// With floors, the heat lands on the floor tile under the cell, starting from the building's own floor.
 		/// 건물이 내는 열입니다. Logical Floors가 없으면 <see cref="PushHeat(Map, IntVec3, float)"/>와 같습니다.

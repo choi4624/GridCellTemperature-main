@@ -298,7 +298,10 @@ namespace GridCellTemperature.Core
 				return _map.regionGrid.AllRooms;
 			}
 
-			LogicalFloorsBridge.CollectRooms(_map.regionGrid, _floorRooms, _floorRoomSet);
+			// Prefer the floor's own region grid so prep works even without a field swap.
+			// 필드 스왑 없이도 돌도록 그 층 구역 격자를 직접 읽습니다.
+			var regions = LogicalFloorsBridge.RegionGridFor(_map, _floor) ?? _map.regionGrid;
+			LogicalFloorsBridge.CollectRooms(regions, _floorRooms, _floorRoomSet);
 			return _floorRooms;
 		}
 
@@ -310,7 +313,7 @@ namespace GridCellTemperature.Core
 				_roofKinds = new byte[count];
 			}
 
-			var roofGrid = _map.roofGrid;
+			var roofGrid = LogicalFloorsBridge.RoofGridFor(_map, _floor) ?? _map.roofGrid;
 			for (var i = 0; i < count; i++)
 			{
 				var roof = roofGrid.RoofAt(i);

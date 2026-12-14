@@ -98,6 +98,8 @@ namespace GridCellTemperature.Core
 				SetRoomAverageTemperature(roomId, temperature);
 			}
 			_roomTemperaturesWaitQueue.Clear();
+
+			RebuildActiveCells();
 		}
 
 		/// <summary>
@@ -141,15 +143,33 @@ namespace GridCellTemperature.Core
 						prev[i] += heat;
 					});
 
-				Parallel.For(0, prev.Length,
-					i =>
-					{
-						var x = i % size.x;
-						var y = i / size.x;
-
-						var temperature = NextCellTemperature(x, y, prev, size, roofGrid, outdoorTemperature);
-						next[i] = temperature;
-					});
+				// Preserve temps outside the active set (void on sparse upper floors), then
+				// diffuse only air + wall-shell cells.
+				// 활성 집합 밖(성긴 위층 보이드) 온도는 유지하고, 공기·벽 껍질만 확산합니다.
+				System.Array.Copy(prev, next, prev.Length);
+				var activeCount = _activeCellCount;
+				var active = _activeCellIndices;
+				if (activeCount <= 0 || activeCount >= prev.Length)
+				{
+					Parallel.For(0, prev.Length,
+						i =>
+						{
+							var x = i % size.x;
+							var y = i / size.x;
+							next[i] = NextCellTemperature(x, y, prev, size, roofGrid, outdoorTemperature);
+						});
+				}
+				else
+				{
+					Parallel.For(0, activeCount,
+						a =>
+						{
+							var i = active[a];
+							var x = i % size.x;
+							var y = i / size.x;
+							next[i] = NextCellTemperature(x, y, prev, size, roofGrid, outdoorTemperature);
+						});
+				}
 
 				var roomGroups = BuildVentMergedRoomGroups();
 				var ventLeakLock = new object();
