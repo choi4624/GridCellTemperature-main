@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using GridCellTemperature.Core;
 using HarmonyLib;
 using RimWorld;
@@ -63,17 +64,51 @@ namespace GridCellTemperature.Access
 		private static readonly MethodInfo CellSnowRateMethod =
 			AccessTools.Method(typeof(SteadyEnvironmentEffects_DoCellSteadyEffects), nameof(CellSnowRate));
 
-		// One DoCellSteadyEffects call reads outdoor melt twice and snow once for the same cell.
-		// Prefix drops the cache on every call, so a room change is visible on the next cell.
+		private static readonly AccessTools.FieldRef<Room, List<District>> RoomDistricts =
+			AccessTools.FieldRefAccess<Room, List<District>>("districts");
+
+		private static readonly AccessTools.FieldRef<ThingGrid, List<Thing>[]> ThingLists =
+			AccessTools.FieldRefAccess<ThingGrid, List<Thing>[]>("thingGrid");
+
+		// The first vanilla lookup of each DoCellSteadyEffects call selects the stored state.
+		private static EnvironmentCellGrid current;
+		private static EnvironmentCellGrid lastEnvironment;
+		private static int currentIndex;
+		private static IntVec3 currentCell;
+		private static EnvironmentCellState currentState;
+		private static bool currentValid;
+
+		// Fallback when the vanilla lookup calls cannot be redirected safely.
 		private static int cachedMapId = int.MinValue;
 		private static int cachedCellIndex = -1;
 		private static bool cachedIsIndoor;
 		private static bool cachedTemperatureValid;
 		private static float cachedTemperature;
 
-		public static void Prefix()
+		private static void ResetCall()
 		{
+			current = null;
+			currentValid = false;
+			currentState = default;
 			cachedMapId = int.MinValue;
+		}
+
+		internal static void ForgetMap(int mapId)
+		{
+			if (current != null && current.Map.uniqueID == mapId)
+			{
+				ResetCall();
+			}
+
+			if (lastEnvironment != null && lastEnvironment.Map.uniqueID == mapId)
+			{
+				lastEnvironment = null;
+			}
+
+			if (cachedMapId == mapId)
+			{
+				cachedMapId = int.MinValue;
+			}
 		}
 
 		/// <summary>
@@ -110,7 +145,8 @@ namespace GridCellTemperature.Access
 				return codes;
 			}
 
-			var result = new List<CodeInstruction>(codes.Count + 8);
+			var replacements = BuildEnvironmentReplacements(codes);
+			var result = new List<CodeInstruction>(codes.Count + 9);
 			for (var i = 0; i < codes.Count; i++)
 			{
 				var code = codes[i];
@@ -118,12 +154,7 @@ namespace GridCellTemperature.Access
 				if (code.LoadsField(OutdoorMeltAmountField))
 				{
 					// Existing ldarg.0 leaves the SteadyEnvironmentEffects instance on the stack.
-					var loadCell = new CodeInstruction(code)
-					{
-						opcode = OpCodes.Ldarg_1,
-						operand = null
-					};
-					result.Add(loadCell);
+					result.Add(new CodeInstruction(code) { opcode = OpCodes.Ldarg_1, operand = null });
 					result.Add(new CodeInstruction(OpCodes.Call, CellOutdoorMeltAmountMethod));
 					continue;
 				}
@@ -131,12 +162,7 @@ namespace GridCellTemperature.Access
 				if (code.LoadsField(SnowRateField))
 				{
 					// Keep vanilla snow handling, but suppress snowfall on a warm partial-roof cell.
-					var loadCell = new CodeInstruction(code)
-					{
-						opcode = OpCodes.Ldarg_1,
-						operand = null
-					};
-					result.Add(loadCell);
+					result.Add(new CodeInstruction(code) { opcode = OpCodes.Ldarg_1, operand = null });
 					result.Add(new CodeInstruction(OpCodes.Call, CellSnowRateMethod));
 					continue;
 				}
@@ -144,13 +170,17 @@ namespace GridCellTemperature.Access
 				if (code.Calls(RoomTemperatureGetter))
 				{
 					// Existing ldloc.0 leaves Room on the stack; append the current cell.
-					var loadCell = new CodeInstruction(code)
-					{
-						opcode = OpCodes.Ldarg_1,
-						operand = null
-					};
-					result.Add(loadCell);
+					result.Add(new CodeInstruction(code) { opcode = OpCodes.Ldarg_1, operand = null });
 					result.Add(new CodeInstruction(OpCodes.Call, CellTemperatureMethod));
+					continue;
+				}
+
+				if (replacements != null
+				    && (code.opcode == OpCodes.Call || code.opcode == OpCodes.Callvirt)
+				    && code.operand is MethodInfo method
+				    && replacements.TryGetValue(method, out var replacement))
+				{
+					result.Add(new CodeInstruction(code) { opcode = OpCodes.Call, operand = replacement });
 					continue;
 				}
 
@@ -166,7 +196,56 @@ namespace GridCellTemperature.Access
 				}
 			}
 
+			if (replacements == null)
+			{
+				Mod.Warning("Could not redirect vanilla environment lookups; using temperature-only patch.");
+				var reset = new CodeInstruction(
+					OpCodes.Call,
+					AccessTools.Method(typeof(SteadyEnvironmentEffects_DoCellSteadyEffects), nameof(ResetCall)));
+				reset.labels.AddRange(result[0].labels);
+				result[0].labels.Clear();
+				reset.blocks.AddRange(result[0].blocks.Where(block => block.blockType == ExceptionBlockType.BeginExceptionBlock));
+				result[0].blocks.RemoveAll(block => block.blockType == ExceptionBlockType.BeginExceptionBlock);
+				result.Insert(0, reset);
+			}
+
 			return result;
+		}
+
+		private static Dictionary<MethodInfo, MethodInfo> BuildEnvironmentReplacements(List<CodeInstruction> codes)
+		{
+			var cellMap = new[] { typeof(IntVec3), typeof(Map) };
+			var anchors = new (MethodInfo Original, string Replacement, int Count)[]
+			{
+				(AccessTools.Method(typeof(GridsUtility), nameof(GridsUtility.GetRoom), cellMap), nameof(ReadRoom), 1),
+				(AccessTools.Method(typeof(RoofGrid), nameof(RoofGrid.Roofed), new[] { typeof(IntVec3) }), nameof(ReadRoofed), 1),
+				(AccessTools.Method(typeof(GridsUtility), nameof(GridsUtility.GetTerrain), cellMap), nameof(ReadTerrain), 1),
+				(AccessTools.Method(typeof(TerrainGrid), nameof(TerrainGrid.TerrainAt), new[] { typeof(IntVec3) }), nameof(ReadTerrainAt), 2),
+				(AccessTools.PropertyGetter(typeof(Room), nameof(Room.UsesOutdoorTemperature)), nameof(ReadUsesOutdoorTemperature), 1),
+				(AccessTools.Method(typeof(GridsUtility), nameof(GridsUtility.GetThingList), cellMap), nameof(ReadThingList), 1)
+			};
+
+			var replacements = new Dictionary<MethodInfo, MethodInfo>();
+			foreach (var anchor in anchors)
+			{
+				if (anchor.Original == null || codes.Count(code => code.Calls(anchor.Original)) != anchor.Count)
+				{
+					return null;
+				}
+
+				replacements.Add(
+					anchor.Original,
+					AccessTools.Method(typeof(SteadyEnvironmentEffects_DoCellSteadyEffects), anchor.Replacement));
+			}
+
+			// The room lookup initializes the state used by every later lookup.
+			var firstCall = codes.FirstOrDefault(code => code.opcode == OpCodes.Call || code.opcode == OpCodes.Callvirt);
+			if (firstCall == null || !Equals(firstCall.operand, anchors[0].Original))
+			{
+				return null;
+			}
+
+			return replacements;
 		}
 
 		private static int FindOutdoorBranchOr(IReadOnlyList<CodeInstruction> codes)
@@ -183,6 +262,96 @@ namespace GridCellTemperature.Access
 			}
 
 			return -1;
+		}
+
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		private static bool IsCurrentCell(IntVec3 cell) =>
+			currentCell.x == cell.x && currentCell.z == cell.z;
+
+		private static Room ReadRoom(IntVec3 cell, Map map)
+		{
+			cachedMapId = int.MinValue;
+			var env = lastEnvironment;
+			var perFloor = LogicalFloorsBridge.UsePerFloorTemperature(map);
+			if (env == null || perFloor || !ReferenceEquals(env.Map, map) || env.Temperature.Floor != 0)
+			{
+				var grid = TemperatureGrid.GetTemperatureGrid(map);
+				if (grid == null)
+				{
+					ResetCall();
+					return cell.GetRoom(map);
+				}
+
+				env = grid.Environment;
+				lastEnvironment = env;
+			}
+
+			if (env.Contains(cell))
+			{
+				current = env;
+				currentCell = cell;
+				var index = cell.z * env.SizeX + cell.x;
+				currentIndex = index;
+				var room = env.Prepare(cell, index, perFloor);
+				currentState = env.Cells[index];
+				currentValid = env.IsValid(index);
+				return room;
+			}
+
+			ResetCall();
+			return cell.GetRoom(map);
+		}
+
+		private static bool ReadRoofed(RoofGrid roof, IntVec3 cell)
+		{
+			if (currentValid)
+			{
+				return (currentState.Flags & EnvironmentCellFlags.Roofed) != 0;
+			}
+
+			return roof.Roofed(cell);
+		}
+
+		private static TerrainDef ReadTerrain(IntVec3 cell, Map map)
+		{
+			if (currentValid)
+			{
+				return currentState.Terrain;
+			}
+
+			return cell.GetTerrain(map);
+		}
+
+		private static TerrainDef ReadTerrainAt(TerrainGrid terrain, IntVec3 cell)
+		{
+			var env = current;
+			if (currentValid && env.IsValid(currentIndex))
+			{
+				return currentState.Terrain;
+			}
+
+			return terrain.TerrainAt(cell);
+		}
+
+		private static bool ReadUsesOutdoorTemperature(Room room)
+		{
+			if (currentValid && ReferenceEquals(currentState.Room, room))
+			{
+				return (currentState.Flags & EnvironmentCellFlags.OutdoorRoom) != 0;
+			}
+
+			return room.UsesOutdoorTemperature;
+		}
+
+		private static List<Thing> ReadThingList(IntVec3 cell, Map map)
+		{
+			var env = current;
+			if (env != null)
+			{
+				return ThingLists(map.thingGrid)[currentIndex];
+			}
+
+			return cell.GetThingList(map);
 		}
 
 		private static bool IsIndoorRoom(Map map, IntVec3 cell)
@@ -215,10 +384,20 @@ namespace GridCellTemperature.Access
 
 		private static float CellOutdoorMeltAmount(SteadyEnvironmentEffects instance, IntVec3 cell)
 		{
-			var map = MapFieldRef(instance);
+			var env = current;
+			if (currentValid && env.IsValid(currentIndex))
+			{
+				// The expanded branch lets weather reach partial-roof indoor cells. Their melt is handled
+				// once by the original indoor block below, so suppress the outdoor melt copy here.
+				if (currentState.IsIndoor)
+				{
+					return 0f;
+				}
 
-			// The expanded branch lets weather reach partial-roof indoor cells. Their melt is handled
-			// once by the original indoor block below, so suppress the outdoor melt copy here.
+				return MeltAmountAt(env.Temperature.PublishedTemperatures[currentIndex]);
+			}
+
+			var map = MapFieldRef(instance);
 			if (IsIndoorRoom(map, cell))
 			{
 				return 0f;
@@ -229,6 +408,17 @@ namespace GridCellTemperature.Access
 
 		private static float CellSnowRate(SteadyEnvironmentEffects instance, IntVec3 cell)
 		{
+			var env = current;
+			if (currentValid && env.IsValid(currentIndex))
+			{
+				if (currentState.IsIndoor && env.Temperature.PublishedTemperatures[currentIndex] > 0f)
+				{
+					return 0f;
+				}
+
+				return SnowRateFieldRef(instance);
+			}
+
 			var map = MapFieldRef(instance);
 			if (IsIndoorRoom(map, cell) && CachedCellTemperature(map, cell) > 0f)
 			{
@@ -240,10 +430,19 @@ namespace GridCellTemperature.Access
 
 		private static float CellTemperature(Room room, IntVec3 cell)
 		{
+			var env = current;
+			if (env != null && room != null && IsCurrentCell(cell))
+			{
+				return RoomDistricts(room).Count == 0
+					? 21f
+					: env.Temperature.PublishedTemperatures[currentIndex];
+			}
+
 			var map = room?.Map;
 			return map == null ? 21f : TemperatureGrid.GetTemperature(map, cell);
 		}
 
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		private static float MeltAmountAt(float temperature)
 		{
 			if (temperature < 0f)

@@ -57,6 +57,10 @@ namespace GridCellTemperature.Core
 
 		private int _currentIndex = 0;
 
+		private float[] _publishedTemperatures;
+
+		private readonly int _mapSizeX;
+
 		private readonly Map _map;
 
 		private bool _dataLock = false;
@@ -164,17 +168,8 @@ namespace GridCellTemperature.Core
 
 		private float[] CurrentTemperatures
 		{
-			get
-			{
-				if (_currentIndex == 0)
-				{
-					return _temperatures1;
-				}
-				else
-				{
-					return _temperatures2;
-				}
-			}
+			[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			get => _publishedTemperatures;
 		}
 
 		private float[] NextTemperatures
@@ -204,9 +199,11 @@ namespace GridCellTemperature.Core
 
 			this._map = map;
 			_floor = floor;
+			_mapSizeX = map.cellIndices.SizeX;
 			var num = map.cellIndices.NumGridCells;
 			_temperatures1 = new float[num];
 			_temperatures2 = new float[num];
+			_publishedTemperatures = _temperatures1;
 			_airCellGrid = new bool[num];
 			_outdoorCellGrid = new bool[num];
 			_ventilationGrids = new float?[num];
@@ -216,6 +213,7 @@ namespace GridCellTemperature.Core
 			if (registerPrimary)
 			{
 				temperatureGrids[map.uniqueID] = this;
+				GridCellTemperature.Access.SteadyEnvironmentEffects_DoCellSteadyEffects.ForgetMap(map.uniqueID);
 				_resetTemperatureFlag = true;
 			}
 			else

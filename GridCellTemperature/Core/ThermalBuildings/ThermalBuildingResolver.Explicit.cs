@@ -50,10 +50,17 @@ namespace GridCellTemperature.Core
 					role,
 					ResolveExchangeCoeff(role, ext),
 					fromExtension: true);
+				ApplyVentilatingDoorProfile(building, ext, ref profile);
 				return true;
 			}
 
-			return TryResolveAutoProfile(building, out profile);
+			if (!TryResolveAutoProfile(building, out profile))
+			{
+				return false;
+			}
+
+			ApplyVentilatingDoorProfile(building, null, ref profile);
+			return true;
 		}
 
 		public static float GetDefaultCoeffForRole(ThermalBuildingRole role) =>

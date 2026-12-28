@@ -272,13 +272,21 @@ namespace GridCellTemperature.Core
 		public void SetThermalExchange(IntVec3 c, float? value)
 		{
 			var index = CellIndicesUtility.CellToIndex(c, _map.Size.x);
-			_ventilationGrids[index] = value;
+			if (_ventilationGrids[index] != value)
+			{
+				_ventilationGrids[index] = value;
+				MarkDiffusionDirty();
+			}
 		}
 
 		public void SetWallThermalCoeff(IntVec3 c, float? value)
 		{
 			var index = CellIndicesUtility.CellToIndex(c, _map.Size.x);
-			_wallThermalCoeffs[index] = value;
+			if (_wallThermalCoeffs[index] != value)
+			{
+				_wallThermalCoeffs[index] = value;
+				MarkDiffusionDirty();
+			}
 		}
 	}
 }

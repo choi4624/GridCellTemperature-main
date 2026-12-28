@@ -40,6 +40,33 @@ namespace GridCellTemperature.Core
 		private (int meshIndex, int colorIndex)[] _indexToColorIndex;
 		private int _drawnFloor = int.MinValue;
 
+		private struct OverlayCell
+		{
+			internal int Index;
+			internal int MeshIndex;
+			internal int ColorIndex;
+			internal float Temperature;
+		}
+
+		private static readonly AccessTools.FieldRef<CellBoolDrawer, List<Mesh>> MeshesRef =
+			AccessTools.FieldRefAccess<CellBoolDrawer, List<Mesh>>("meshes");
+		private static readonly AccessTools.FieldRef<CellBoolDrawer, Func<int, Color>> ExtraColorRef =
+			AccessTools.FieldRefAccess<CellBoolDrawer, Func<int, Color>>("extraColorGetter");
+		private static readonly AccessTools.FieldRef<CellBoolDrawer, bool> DirtyRef =
+			AccessTools.FieldRefAccess<CellBoolDrawer, bool>("dirty");
+		private static readonly AccessTools.FieldRef<MapTemperature, Map> MapTemperatureMap =
+			AccessTools.FieldRefAccess<MapTemperature, Map>("map");
+		private static readonly Func<MapTemperature, float, Color> ColorForTemperature =
+			AccessTools.MethodDelegate<Func<MapTemperature, float, Color>>(
+				AccessTools.Method(typeof(MapTemperature), "GetColorForTemperature"));
+
+		private readonly MapTemperature _mapTemperature;
+		private OverlayCell[] _overlayCells;
+		private Color32[][] _meshColors;
+		private Mesh[] _cachedMeshes;
+		private bool[] _meshChanged;
+		private bool _overlayCacheValid;
+
 		/// <summary>
 		/// The overlay mesh is one list of cells. Switching floors changes which cells exist,
 		/// so the mesh has to be rebuilt or the previous floor's hot and cold colors stay put.
@@ -66,10 +93,12 @@ namespace GridCellTemperature.Core
 
 		public TemperatureCellBoolDrawer(ICellBoolGiver giver, int mapSizeX, int mapSizeZ, float opacity = 0.33F) : base(giver, mapSizeX, mapSizeZ, opacity)
 		{
+			_mapTemperature = giver as MapTemperature;
 		}
 
 		public TemperatureCellBoolDrawer(ICellBoolGiver giver, int mapSizeX, int mapSizeZ, int renderQueue, float opacity = 0.33F) : base(giver, mapSizeX, mapSizeZ, renderQueue, opacity)
 		{
+			_mapTemperature = giver as MapTemperature;
 		}
 
 		public TemperatureCellBoolDrawer(Func<int, bool> cellBoolGetter, Func<Color> colorGetter, Func<int, Color> extraColorGetter, int mapSizeX, int mapSizeZ, float opacity = 0.33F) : base(cellBoolGetter, colorGetter, extraColorGetter, mapSizeX, mapSizeZ, opacity)
@@ -125,21 +154,135 @@ namespace GridCellTemperature.Core
 				return;
 			}
 
-			if ((bool)DirtyField.GetValue(this))
+			if (DirtyRef(this))
 			{
 				return;
 			}
 
 			_isDirtyTemperatureValues = false;
 
-			var meshes = (List<Mesh>)MeshesField.GetValue(this);
-			var extraColorGetter = (Func<int, Color>)ExtraColorGetterField.GetValue(this);
-			var meshColors = new Color[meshes.Count][];
-			for (var i = 0; i < meshes.Count; i++)
+			var meshes = MeshesRef(this);
+			if (!IsOverlayCacheValid(meshes))
 			{
-				meshColors[i] = meshes[i].colors;
+				BuildOverlayCache(meshes);
 			}
 
+			var extraColorGetter = ExtraColorRef(this);
+			float[] temperatures = null;
+			if (_mapTemperature != null)
+			{
+				var map = MapTemperatureMap(_mapTemperature);
+				var previous = LogicalFloorsBridge.SampleViewFloor;
+				TemperatureGrid grid;
+				LogicalFloorsBridge.SampleViewFloor = true;
+				try
+				{
+					grid = TemperatureGrid.GetTemperatureGrid(map);
+				}
+				finally
+				{
+					LogicalFloorsBridge.SampleViewFloor = previous;
+				}
+
+				if (grid != null)
+				{
+					temperatures = grid.PublishedTemperatures;
+				}
+			}
+
+			var cells = _overlayCells;
+			var meshColors = _meshColors;
+			var changed = _meshChanged;
+			Array.Clear(changed, 0, changed.Length);
+
+			float lastTemperature = float.NaN;
+			Color32 lastColor = default;
+			bool hasLastColor = false;
+
+			for (var n = 0; n < cells.Length; n++)
+			{
+				ref var cell = ref cells[n];
+				Color32 color;
+				if (temperatures != null && (uint)cell.Index < (uint)temperatures.Length)
+				{
+					var temperature = temperatures[cell.Index];
+					if (temperature == cell.Temperature)
+					{
+						continue;
+					}
+
+					if (hasLastColor && temperature == lastTemperature)
+					{
+						color = lastColor;
+					}
+					else
+					{
+						color = ColorForTemperature(_mapTemperature, temperature);
+						lastTemperature = temperature;
+						lastColor = color;
+						hasLastColor = true;
+					}
+					cell.Temperature = temperature;
+				}
+				else
+				{
+					color = extraColorGetter(cell.Index);
+					cell.Temperature = float.NaN;
+				}
+
+				var list = meshColors[cell.MeshIndex];
+				var colorIndex = cell.ColorIndex;
+				if (list[colorIndex].Equals(color))
+				{
+					continue;
+				}
+
+				list[colorIndex] = color;
+				list[colorIndex + 1] = color;
+				list[colorIndex + 2] = color;
+				list[colorIndex + 3] = color;
+				changed[cell.MeshIndex] = true;
+			}
+
+			for (var i = 0; i < meshes.Count; i++)
+			{
+				if (changed[i])
+				{
+					meshes[i].SetColors(meshColors[i]);
+				}
+			}
+		}
+
+		private bool IsOverlayCacheValid(List<Mesh> meshes)
+		{
+			if (!_overlayCacheValid || _cachedMeshes.Length != meshes.Count)
+			{
+				return false;
+			}
+
+			for (var i = 0; i < meshes.Count; i++)
+			{
+				if (!ReferenceEquals(_cachedMeshes[i], meshes[i]))
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		private void BuildOverlayCache(List<Mesh> meshes)
+		{
+			var count = 0;
+			for (var i = 0; i < _indexToColorIndex.Length; i++)
+			{
+				if (_indexToColorIndex[i].meshIndex >= 0)
+				{
+					count++;
+				}
+			}
+
+			var cells = new OverlayCell[count];
+			var n = 0;
 			for (var i = 0; i < _indexToColorIndex.Length; i++)
 			{
 				var (meshIndex, colorIndex) = _indexToColorIndex[i];
@@ -148,18 +291,28 @@ namespace GridCellTemperature.Core
 					continue;
 				}
 
-				var color = extraColorGetter(i);
-				var list = meshColors[meshIndex];
-				for (var k = 0; k < 4; k++)
+				cells[n++] = new OverlayCell
 				{
-					list[colorIndex + k] = color;
-				}
+					Index = i,
+					MeshIndex = meshIndex,
+					ColorIndex = colorIndex,
+					Temperature = float.NaN
+				};
 			}
 
+			var meshColors = new Color32[meshes.Count][];
+			var cachedMeshes = new Mesh[meshes.Count];
 			for (var i = 0; i < meshes.Count; i++)
 			{
-				meshes[i].SetColors(meshColors[i]);
+				cachedMeshes[i] = meshes[i];
+				meshColors[i] = meshes[i].colors32;
 			}
+
+			_overlayCells = cells;
+			_meshColors = meshColors;
+			_cachedMeshes = cachedMeshes;
+			_meshChanged = new bool[meshes.Count];
+			_overlayCacheValid = true;
 		}
 
 		/// <summary>
@@ -168,6 +321,7 @@ namespace GridCellTemperature.Core
 		/// </summary>
 		public void TemperatureCellBoolDrawer_RegenerateMesh()
 		{
+			_overlayCacheValid = false;
 			var mapSizeX = (int)MapSizeXField.GetValue(this);
 			var mapSizeZ = (int)MapSizeZField.GetValue(this);
 

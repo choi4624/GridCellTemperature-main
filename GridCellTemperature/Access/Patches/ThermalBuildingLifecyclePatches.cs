@@ -77,6 +77,23 @@ namespace GridCellTemperature.Access
 		}
 	}
 
+	[HarmonyPatch(typeof(ThingWithComps), nameof(ThingWithComps.BroadcastCompSignal))]
+	public static class ThingWithComps_BroadcastCompSignal_ThermalBuilding
+	{
+		public static void Postfix(ThingWithComps __instance, string signal)
+		{
+			if (signal != CompFlickable.FlickedOnSignal && signal != CompFlickable.FlickedOffSignal)
+			{
+				return;
+			}
+
+			if (__instance is Building building && building.Spawned)
+			{
+				ThermalBuildingUtil.UpdateBuilding(building);
+			}
+		}
+	}
+
 	[HarmonyPatch(typeof(Building_VacBarrier), "ReceiveCompSignal")]
 	public static class Building_VacBarrier_ReceiveCompSignal
 	{

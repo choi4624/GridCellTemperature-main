@@ -100,7 +100,12 @@ namespace GridCellTemperature.Core
 
 		internal static void DisposeMap(int mapId)
 		{
-			temperatureGrids.TryRemove(mapId, out _);
+			if (temperatureGrids.TryRemove(mapId, out var disposed))
+			{
+				disposed.ReleaseEnvironment();
+			}
+
+			GridCellTemperature.Access.SteadyEnvironmentEffects_DoCellSteadyEffects.ForgetMap(mapId);
 			if (floorTemperatureGrids.IsEmpty)
 			{
 				return;
@@ -314,17 +319,21 @@ namespace GridCellTemperature.Core
 			}
 
 			var roofGrid = LogicalFloorsBridge.RoofGridFor(_map, _floor) ?? _map.roofGrid;
+			var roofChanged = false;
 			for (var i = 0; i < count; i++)
 			{
 				var roof = roofGrid.RoofAt(i);
-				if (roof == null)
+				byte kind = roof == null ? (byte)0 : roof.isThickRoof ? (byte)2 : (byte)1;
+				if (_roofKinds[i] != kind)
 				{
-					_roofKinds[i] = 0;
+					_roofKinds[i] = kind;
+					roofChanged = true;
 				}
-				else
-				{
-					_roofKinds[i] = roof.isThickRoof ? (byte)2 : (byte)1;
-				}
+			}
+
+			if (roofChanged)
+			{
+				MarkDiffusionDirty();
 			}
 
 			_capturedOutdoorTemp = EffectiveOutdoorTemperature;

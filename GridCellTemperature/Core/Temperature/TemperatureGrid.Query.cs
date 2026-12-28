@@ -21,10 +21,10 @@ namespace GridCellTemperature.Core
 
 			return grid.GetTemperature(cell);
 		}
+		[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 		public float GetTemperature(IntVec3 cell)
 		{
-			var index = CellIndicesUtility.CellToIndex(cell, _map.Size.x);
-			return CurrentTemperatures[index];
+			return _publishedTemperatures[cell.z * _mapSizeX + cell.x];
 		}
 
 		public static float GetRoomAverageTemperature(Map map, int roomId)

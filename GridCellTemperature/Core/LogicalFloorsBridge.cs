@@ -281,6 +281,18 @@ namespace GridCellTemperature.Core
 			return ResolveManagers(map, floor).Regions ?? map.regionGrid;
 		}
 
+		internal static bool EnvironmentRegionsNeedRefresh(Map map, int floor)
+		{
+			var managers = ResolveManagers(map, floor);
+			var updater = managers.Updater;
+			if (updater == null || ReferenceEquals(updater, map.regionAndRoomUpdater))
+			{
+				return false;
+			}
+
+			return managers.Dirtyer != null && managers.Dirtyer.AnyDirty;
+		}
+
 		/// <summary>
 		/// Roof grid for this floor without swapping map fields.
 		/// 맵 필드를 갈아 끼우지 않고 이 층의 지붕 격자를 읽습니다.
@@ -871,6 +883,7 @@ namespace GridCellTemperature.Core
 		{
 			if (map == null)
 			{
+				TemperatureGrid.InvalidateAllEnvironments();
 				_floorsMapId = int.MinValue;
 				_floorsCache = null;
 				_bundleMapId = int.MinValue;
@@ -878,6 +891,9 @@ namespace GridCellTemperature.Core
 				_fogMapId = int.MinValue;
 				return;
 			}
+
+			TemperatureGrid.InvalidateEnvironment(map);
+			TemperatureGrid.InvalidateDiffusion(map);
 
 			if (_floorsMapId == map.uniqueID)
 			{

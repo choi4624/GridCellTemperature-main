@@ -149,14 +149,14 @@ namespace GridCellTemperature.Core
 				System.Array.Copy(prev, next, prev.Length);
 				var activeCount = _activeCellCount;
 				var active = _activeCellIndices;
-				if (activeCount <= 0 || activeCount >= prev.Length)
+				var fullMap = activeCount <= 0 || activeCount >= prev.Length;
+				PrepareDiffusion(size, roofGrid, fullMap);
+				if (fullMap)
 				{
 					Parallel.For(0, prev.Length,
 						i =>
 						{
-							var x = i % size.x;
-							var y = i / size.x;
-							next[i] = NextCellTemperature(x, y, prev, size, roofGrid, outdoorTemperature);
+							next[i] = NextCellTemperature(i, prev, size, outdoorTemperature);
 						});
 				}
 				else
@@ -165,9 +165,7 @@ namespace GridCellTemperature.Core
 						a =>
 						{
 							var i = active[a];
-							var x = i % size.x;
-							var y = i / size.x;
-							next[i] = NextCellTemperature(x, y, prev, size, roofGrid, outdoorTemperature);
+							next[i] = NextCellTemperature(i, prev, size, outdoorTemperature);
 						});
 				}
 
@@ -242,6 +240,7 @@ namespace GridCellTemperature.Core
 					});
 
 				_currentIndex = (_currentIndex + 1) % 2;
+				System.Threading.Volatile.Write(ref _publishedTemperatures, next);
 			}
 
 			float directOutdoorHeat;

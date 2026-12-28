@@ -89,7 +89,13 @@ namespace GridCellTemperature.Core
 				}
 			}
 
+			if (_activeCellCount != count)
+			{
+				MarkDiffusionDirty();
+			}
+
 			_activeCellCount = count;
+			RecordDiffusionTopology();
 		}
 	}
 }

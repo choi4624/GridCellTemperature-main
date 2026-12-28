@@ -87,9 +87,13 @@ namespace GridCellTemperature.Core
 		/// </summary>
 		private static void UpdateVentilationBuilding(Building building, TemperatureGrid grid)
 		{
+			// A door cell can belong to a room, so clearing its exchange would let heat
+			// cross it as open air in addition to the vent link. Block that local path
+			// and let the vent link carry the exchange, as it does for a wall vent.
+			var cellExchange = ThermalBuildingResolver.IsVentilatingDoor(building) ? (float?)0f : null;
 			foreach (var cell in building.OccupiedRect())
 			{
-				grid.SetThermalExchange(cell, null);
+				grid.SetThermalExchange(cell, cellExchange);
 			}
 
 			if (building.Spawned && IsVentilationActive(building))

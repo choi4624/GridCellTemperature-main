@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+
+  <!--
+    [DG]More Door Variants louver door: a door whose louvers can be opened to pass heat like a vent.
+    Automatic detection also recognizes this door from its vent open/close flick command.
+  -->
+  <Operation Class="PatchOperationFindMod">
+    <mods>
+      <li>[DG]More Door Variants</li>
+    </mods>
+    <match Class="PatchOperationAddModExtension">
+      <xpath>Defs/ThingDef[defName="MDV_LouverDoor"]</xpath>
+      <value>
+        <li Class="GridCellTemperature.Defs.ThermalBuildingExtension">
+          <role>Door</role>
+          <thermalExchangeCoeff>0.25</thermalExchangeCoeff>
+          <doorVentilation>true</doorVentilation>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+</Patch>

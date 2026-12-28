@@ -1,14 +1,17 @@
+using System;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Tasks;
 using UnityEngine;
 using Verse;
 
 namespace GridCellTemperature.Core
 {
-	// [EN] Per-cell heat diffusion math: computes a cell's next temperature from its 4 neighbors,
-	// walls, roofing, and ventilation overrides. Pure/stateless aside from reading the grid arrays,
-	// so it is safe to call from worker threads inside Parallel.For (see TemperatureGrid.Simulation.cs).
-	// [KR] 셀 단위 열 확산 계산을 담당합니다: 4방향 이웃, 벽, 지붕, 환기 오버라이드를 바탕으로
-	// 셀의 다음 온도를 계산합니다. 그리드 배열을 읽는 것 외에는 순수/무상태이므로
-	// Parallel.For 내부의 워커 스레드에서 호출해도 안전합니다 (TemperatureGrid.Simulation.cs 참고).
+	// [EN] Per-cell heat diffusion. Exchange weights depend on walls, ventilation, roofs and
+	// settings, so they are stored as cell state and rebuilt only when those inputs change.
+	// Each simulation step then reads the stored weights and the neighboring temperatures.
+	// [KR] 셀 단위 열 확산입니다. 교환 가중치는 벽, 환기, 지붕, 설정에 따라 정해지므로 셀 상태로
+	// 저장하고 해당 입력이 바뀔 때만 다시 계산합니다. 매 시뮬레이션은 저장된 가중치와 이웃 온도를 읽습니다.
 	public partial class TemperatureGrid
 	{
 		/// <summary>
@@ -17,134 +20,304 @@ namespace GridCellTemperature.Core
 		/// </summary>
 		private const float ExchangeSharpness = 1.609437912f;
 
-		/// <summary>
-		/// [EN] Computes the next temperature of cell (x, y) by blending its current energy with
-		/// the weighted contribution of its 4 neighbors (walls, air, or vents), then applying
-		/// roof/sky diffusivity and clamping to the simulation's valid temperature range.
-		/// [KR] 셀 (x, y)의 현재 에너지와 4방향 이웃(벽, 공기, 또는 환풍구)의 가중 기여도를
-		/// 혼합하여 다음 온도를 계산한 뒤, 지붕/하늘 확산도를 적용하고 시뮬레이션의 유효 온도
-		/// 범위로 클램프합니다.
-		/// </summary>
-		private unsafe float NextCellTemperature(int x, int y,
-			float[] tempGrid, IntVec3 size, RoofGrid roofGrid, float outdoorTemperature)
+		private struct DiffusionCellState
 		{
-			var index = CellToIndex(x, y, size);
+			internal float East;
+			internal float North;
+			internal float West;
+			internal float South;
+			internal float TotalWeight;
+			internal float Blend;
+			internal float RoofRetention;
+		}
 
-			var cellTemperature = tempGrid[index.Value];
+		private struct DiffusionSettings : IEquatable<DiffusionSettings>
+		{
+			internal int Coefficient;
+			internal float Sky;
+			internal float Roof;
+			internal float ThickRoof;
+			internal float Air;
+			internal float Wall;
+			internal float WallMass;
 
-			var ventilation = _ventilationGrids[index.Value];
-
-			bool cellIsWall;
-			if (ventilation.HasValue)
+			internal static DiffusionSettings Capture() => new DiffusionSettings
 			{
-				cellIsWall = false;
+				Coefficient = Settings.baseHeatTransferCoefficient.Value,
+				Sky = Settings.skyDiffusivity.Value,
+				Roof = Settings.roofDiffusivity.Value,
+				ThickRoof = Settings.thickRoofDiffusivity.Value,
+				Air = Settings.airDiffusivity.Value,
+				Wall = Settings.wallDiffusivity.Value,
+				WallMass = Settings.wallMassDiffusivity.Value
+			};
+
+			public bool Equals(DiffusionSettings other) =>
+				Coefficient == other.Coefficient
+				&& Sky == other.Sky
+				&& Roof == other.Roof
+				&& ThickRoof == other.ThickRoof
+				&& Air == other.Air
+				&& Wall == other.Wall
+				&& WallMass == other.WallMass;
+
+			public override bool Equals(object obj) => obj is DiffusionSettings other && Equals(other);
+			public override int GetHashCode() => Coefficient;
+		}
+
+		private DiffusionCellState[] _diffusionCells;
+		private byte[] _diffusionTopology;
+		private DiffusionSettings _diffusionSettings;
+		private int _diffusionRevision = 1;
+		private int _builtDiffusionRevision;
+		private bool _builtDiffusionFullMap;
+		private bool _builtDiffusionFloorSnapshot;
+
+		internal void MarkDiffusionDirty()
+		{
+			Interlocked.Increment(ref _diffusionRevision);
+		}
+
+		private void RecordDiffusionTopology()
+		{
+			var len = _airCellGrid.Length;
+			if (_diffusionTopology == null)
+			{
+				_diffusionTopology = new byte[len];
+				MarkDiffusionDirty();
+			}
+
+			var changed = false;
+			var topology = _diffusionTopology;
+			for (var i = 0; i < len; i++)
+			{
+				var value = (byte)((_airCellGrid[i] ? 1 : 0) | (_outdoorCellGrid[i] ? 2 : 0));
+				if (topology[i] != value)
+				{
+					topology[i] = value;
+					changed = true;
+				}
+			}
+
+			if (changed)
+			{
+				MarkDiffusionDirty();
+			}
+		}
+
+		private void PrepareDiffusion(IntVec3 size, RoofGrid roofGrid, bool fullMap)
+		{
+			var settings = DiffusionSettings.Capture();
+			var settingsChanged = !settings.Equals(_diffusionSettings);
+			var revision = Volatile.Read(ref _diffusionRevision);
+			var len = _temperatures1.Length;
+
+			if (_diffusionCells != null
+			    && revision == _builtDiffusionRevision
+			    && !settingsChanged
+			    && _builtDiffusionFloorSnapshot == _hasFloorSnapshot
+			    && (_builtDiffusionFullMap || !fullMap))
+			{
+				return;
+			}
+
+			_diffusionCells ??= new DiffusionCellState[len];
+			_diffusionSettings = settings;
+
+			if (fullMap)
+			{
+				Parallel.For(0, len, i => BuildDiffusionCell(i, size, roofGrid, settings));
 			}
 			else
 			{
-				cellIsWall = !_airCellGrid[index.Value];
+				var active = _activeCellIndices;
+				Parallel.For(0, _activeCellCount, a => BuildDiffusionCell(active[a], size, roofGrid, settings));
 			}
+
+			_builtDiffusionRevision = revision;
+			_builtDiffusionFullMap = fullMap;
+			_builtDiffusionFloorSnapshot = _hasFloorSnapshot;
+		}
+
+		private void BuildDiffusionCell(int index, IntVec3 size, RoofGrid roofGrid, DiffusionSettings settings)
+		{
+			var x = index % size.x;
+			var y = index / size.x;
+			var cellIsWall = !_ventilationGrids[index].HasValue && !_airCellGrid[index];
 
 			float roofWeight;
 			// Outdoor air returns to the global outdoor reservoir via AbsorbOutdoorCellHeat.
 			// Applying sky diffusivity here would discard local heat dumps before they can be absorbed.
-			// _hasFloorSnapshot is set only for a Logical Floors tick. Otherwise RoofAt is read live,
-			// which is the original single-floor path.
-			// _hasFloorSnapshot은 Logical Floors 틱에서만 켜집니다. 그 외에는 기존처럼 RoofAt을 바로 읽습니다.
-			if (_outdoorCellGrid[index.Value])
+			if (_outdoorCellGrid[index])
 			{
 				roofWeight = 0f;
 			}
 			else
 			{
-				var openSky = false;
-				var thickRoof = false;
+				int kind;
 				if (_hasFloorSnapshot)
 				{
-					var kind = _roofKinds[index.Value];
-					openSky = kind == 0;
-					thickRoof = kind == 2;
+					kind = _roofKinds[index];
 				}
 				else
 				{
-					var roofDef = roofGrid.RoofAt(index.Value);
-					openSky = roofDef == null;
-					thickRoof = roofDef != null && roofDef.isThickRoof;
+					var roofDef = roofGrid.RoofAt(index);
+					kind = roofDef == null ? 0 : roofDef.isThickRoof ? 2 : 1;
 				}
 
-				if (openSky)
-				{
-					roofWeight = Settings.skyDiffusivity.Value;
-				}
-				else
-				{
-					roofWeight = thickRoof ? Settings.thickRoofDiffusivity.Value : Settings.roofDiffusivity.Value;
-				}
+				roofWeight = kind == 0 ? settings.Sky : kind == 2 ? settings.ThickRoof : settings.Roof;
 			}
 
 			if (cellIsWall)
 			{
-				roofWeight = Mathf.Min(roofWeight, Settings.roofDiffusivity.Value);
+				roofWeight = Mathf.Min(roofWeight, settings.Roof);
 			}
 
-			var temperatures = stackalloc float[4];
-			var weights = stackalloc float[4];
-			(temperatures[0], weights[0]) = GetCellInfo(x + 1, y, size, cellIsWall, tempGrid, outdoorTemperature);
-			(temperatures[1], weights[1]) = GetCellInfo(x, y + 1, size, cellIsWall, tempGrid, outdoorTemperature);
-			(temperatures[2], weights[2]) = GetCellInfo(x - 1, y, size, cellIsWall, tempGrid, outdoorTemperature);
-			(temperatures[3], weights[3]) = GetCellInfo(x, y - 1, size, cellIsWall, tempGrid, outdoorTemperature);
+			var state = new DiffusionCellState();
+			state.East = EffectiveWeight(ExchangeWeight(x + 1, y, size, cellIsWall, settings), settings.Coefficient);
+			state.North = EffectiveWeight(ExchangeWeight(x, y + 1, size, cellIsWall, settings), settings.Coefficient);
+			state.West = EffectiveWeight(ExchangeWeight(x - 1, y, size, cellIsWall, settings), settings.Coefficient);
+			state.South = EffectiveWeight(ExchangeWeight(x, y - 1, size, cellIsWall, settings), settings.Coefficient);
 
-			var baseHeatTransferCoefficient = Settings.baseHeatTransferCoefficient.Value;
-
-			var cellEnergy = cellTemperature - outdoorTemperature;
-			var cellEnergySign = Mathf.Sign(cellEnergy);
-			var cellEnergyValue = Mathf.Abs(cellEnergy);
-			for (var c = 1; c < baseHeatTransferCoefficient; c++)
-			{
-				cellEnergyValue *= cellEnergyValue;
-			}
-			cellEnergyValue *= cellEnergySign;
-
-			var weightedTarget = 0f;
 			var totalWeight = 0f;
-			for (var i = 0; i < 4; i++)
-			{
-				var weight = weights[i];
-				var effectiveWeight = weight;
-
-				var targetCellEnergy = temperatures[i] - outdoorTemperature;
-				var targetCellEnergySign = Mathf.Sign(targetCellEnergy);
-				var targetCellEnergyValue = Mathf.Abs(targetCellEnergy);
-				for (var c = 1; c < baseHeatTransferCoefficient; c++)
-				{
-					targetCellEnergyValue *= targetCellEnergyValue;
-					effectiveWeight *= weights[i];
-				}
-				targetCellEnergyValue *= targetCellEnergySign;
-
-				weightedTarget += targetCellEnergyValue * effectiveWeight;
-				totalWeight += effectiveWeight;
-			}
-
-			float newValue;
+			totalWeight += state.East;
+			totalWeight += state.North;
+			totalWeight += state.West;
+			totalWeight += state.South;
+			state.TotalWeight = totalWeight;
 			if (totalWeight > 0f)
 			{
 				var conductance = totalWeight / 4f;
-				var blend = 1f - Mathf.Exp(-ExchangeSharpness * conductance);
-				newValue = Mathf.Lerp(cellEnergyValue, weightedTarget / totalWeight, blend);
+				state.Blend = 1f - Mathf.Exp(-ExchangeSharpness * conductance);
+			}
+
+			state.RoofRetention = 1f - roofWeight;
+			_diffusionCells[index] = state;
+		}
+
+		private static float EffectiveWeight(float weight, int coefficient)
+		{
+			var effectiveWeight = weight;
+			for (var c = 1; c < coefficient; c++)
+			{
+				effectiveWeight *= weight;
+			}
+
+			return effectiveWeight;
+		}
+
+		private float ExchangeWeight(int x, int y, IntVec3 size, bool baseCellIsWall, DiffusionSettings settings)
+		{
+			var inside = x >= 0 && y >= 0 && x < size.x && y < size.z;
+			var index = inside ? y * size.x + x : 0;
+			bool isWall;
+			if (!inside)
+			{
+				isWall = false;
 			}
 			else
 			{
-				newValue = cellEnergyValue;
+				var ventilation = _ventilationGrids[index];
+				// 공기 통로가 있는 곳은(벤트, 열린문) 따로 처리
+				if (ventilation.HasValue)
+				{
+					isWall = false;
+					if (!baseCellIsWall)
+					{
+						return ventilation.Value;
+					}
+				}
+				else
+				{
+					isWall = !_airCellGrid[index];
+				}
+			}
+
+			if (baseCellIsWall == isWall)
+			{
+				if (baseCellIsWall)
+				{
+					if (inside && _wallThermalCoeffs[index].HasValue)
+					{
+						return _wallThermalCoeffs[index].Value;
+					}
+
+					return settings.WallMass;
+				}
+
+				return settings.Air;
+			}
+
+			if (inside)
+			{
+				var wallOverride = _wallThermalCoeffs[index];
+				if (wallOverride.HasValue)
+				{
+					return wallOverride.Value;
+				}
+
+				var ventilation = _ventilationGrids[index];
+				if (ventilation.HasValue)
+				{
+					return ventilation.Value;
+				}
+			}
+
+			return settings.Wall;
+		}
+
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		private static float TransformEnergy(float temperature, float outdoorTemperature, int coefficient)
+		{
+			var energy = temperature - outdoorTemperature;
+			var sign = Mathf.Sign(energy);
+			var value = Mathf.Abs(energy);
+			for (var c = 1; c < coefficient; c++)
+			{
+				value *= value;
+			}
+
+			return value * sign;
+		}
+
+		private float NextCellTemperature(int index, float[] tempGrid, IntVec3 size, float outdoorTemperature)
+		{
+			ref readonly var state = ref _diffusionCells[index];
+			var coefficient = _diffusionSettings.Coefficient;
+			var x = index % size.x;
+			var y = index / size.x;
+
+			var cellEnergy = TransformEnergy(tempGrid[index], outdoorTemperature, coefficient);
+
+			var east = x + 1 < size.x ? tempGrid[index + 1] : outdoorTemperature;
+			var north = y + 1 < size.z ? tempGrid[index + size.x] : outdoorTemperature;
+			var west = x > 0 ? tempGrid[index - 1] : outdoorTemperature;
+			var south = y > 0 ? tempGrid[index - size.x] : outdoorTemperature;
+
+			var weightedTarget = 0f;
+			weightedTarget += TransformEnergy(east, outdoorTemperature, coefficient) * state.East;
+			weightedTarget += TransformEnergy(north, outdoorTemperature, coefficient) * state.North;
+			weightedTarget += TransformEnergy(west, outdoorTemperature, coefficient) * state.West;
+			weightedTarget += TransformEnergy(south, outdoorTemperature, coefficient) * state.South;
+
+			float newValue;
+			if (state.TotalWeight > 0f)
+			{
+				newValue = Mathf.Lerp(cellEnergy, weightedTarget / state.TotalWeight, state.Blend);
+			}
+			else
+			{
+				newValue = cellEnergy;
 			}
 
 			var resultSign = Mathf.Sign(newValue);
 			newValue = Mathf.Abs(newValue);
-			for (var c = 1; c < baseHeatTransferCoefficient; c++)
+			for (var c = 1; c < coefficient; c++)
 			{
 				newValue = Mathf.Sqrt(newValue);
 			}
 
-			newValue *= 1f - roofWeight;
+			newValue *= state.RoofRetention;
 
 			var result = newValue * Mathf.Sign(resultSign) + outdoorTemperature;
 
@@ -158,83 +331,6 @@ namespace GridCellTemperature.Core
 			}
 
 			return result;
-		}
-
-		private (float temperature, float weight) GetCellInfo(int x, int y, IntVec3 size,
-			bool baseCellIsWall,
-			float[] tempGrid,
-			float defaultTemperature)
-		{
-			var index = CellToIndex(x, y, size);
-			float temperature;
-			bool isWall;
-			if (!index.HasValue)
-			{
-				temperature = defaultTemperature;
-				isWall = false;
-			}
-			else
-			{
-				temperature = tempGrid[index.Value];
-				var ventilation = _ventilationGrids[index.Value];
-				// 공기 통로가 있는 곳은(벤트, 열린문) 따로 처리
-				if (ventilation.HasValue)
-				{
-					isWall = false;
-					if (!baseCellIsWall)
-					{
-						return (temperature, ventilation.Value);
-					}
-				}
-				else
-				{
-					isWall = !_airCellGrid[index.Value];
-				}
-			}
-
-			if (baseCellIsWall == isWall)
-			{
-				if (baseCellIsWall)
-				{
-					var wallCoeff = Settings.wallMassDiffusivity.Value;
-					if (index.HasValue)
-					{
-						var wallOverride = _wallThermalCoeffs[index.Value];
-						if (wallOverride.HasValue)
-						{
-							wallCoeff = wallOverride.Value;
-						}
-					}
-
-					return (temperature, wallCoeff);
-				}
-				else
-				{
-					return (temperature, Settings.airDiffusivity.Value);
-				}
-			}
-			else
-			{
-				var crossCoeff = Settings.wallDiffusivity.Value;
-				if (index.HasValue)
-				{
-					var wallOverride = _wallThermalCoeffs[index.Value];
-					if (wallOverride.HasValue)
-					{
-						crossCoeff = wallOverride.Value;
-					}
-					else
-					{
-						var ventilation = _ventilationGrids[index.Value];
-						if (ventilation.HasValue)
-						{
-							crossCoeff = ventilation.Value;
-						}
-					}
-				}
-
-				return (temperature, crossCoeff);
-			}
 		}
 
 		private int? CellToIndex(int x, int y, IntVec3 size)
