@@ -26,6 +26,8 @@ namespace GridCellTemperature.Core
 		/// </summary>
 		protected void PreSimulationTick()
 		{
+			CaptureVacuumBiome();
+
 			if (!_holdFloorSnapshot)
 			{
 				ClearFloorSnapshot();

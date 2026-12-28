@@ -96,6 +96,18 @@ namespace GridCellTemperature
 				ref Settings.outdoorTemperatureRecoveryRate.Value, 0f, 0.1f, 0.001f);
 
 			listingSettings.Gap(6f);
+			listingSettings.Label("GridCellTemperature.SettingsVacuumHeader".Translate());
+			listingSettings.Label("GridCellTemperature.SettingsVacuumDescription".Translate());
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsVacuumIndoorExchangeMultiplier".Translate(),
+				ref Settings.vacuumIndoorExchangeMultiplier.Value, 0f, 1f, 0.01f,
+				(Settings.vacuumIndoorExchangeMultiplier.Value * 100f).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%");
+			listingSettings.SliderLabeled(
+				"GridCellTemperature.SettingsVacuumOutdoorDiffusionMultiplier".Translate(),
+				ref Settings.vacuumOutdoorDiffusionMultiplier.Value, 1f, 20f, 0.1f,
+				Settings.vacuumOutdoorDiffusionMultiplier.Value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "x");
+
+			listingSettings.Gap(6f);
 			listingSettings.Label("GridCellTemperature.SettingsBuildingDefaultsHeader".Translate());
 			listingSettings.SliderLabeled(
 				"GridCellTemperature.SettingsDoorExchangeCoeff".Translate(),

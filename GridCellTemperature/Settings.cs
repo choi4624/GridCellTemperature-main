@@ -38,6 +38,8 @@ namespace GridCellTemperature
 		public static readonly Setting<float> outdoorHeatCapacityPerCell = new(nameof(outdoorHeatCapacityPerCell), 5f);
 		public static readonly Setting<float> outdoorHeatAbsorptionRate = new(nameof(outdoorHeatAbsorptionRate), 0.05f);
 		public static readonly Setting<float> outdoorTemperatureRecoveryRate = new(nameof(outdoorTemperatureRecoveryRate), 0.01f);
+		public static readonly Setting<float> vacuumIndoorExchangeMultiplier = new(nameof(vacuumIndoorExchangeMultiplier), 0.1f);
+		public static readonly Setting<float> vacuumOutdoorDiffusionMultiplier = new(nameof(vacuumOutdoorDiffusionMultiplier), 4f);
 		public static readonly Setting<float> doorExchangeCoeff = new(nameof(doorExchangeCoeff), 0.25f);
 		public static readonly Setting<float> ventExchangeCoeff = new(nameof(ventExchangeCoeff), 1f);
 		public static readonly Setting<float> vacuumPassableExchangeCoeff = new(nameof(vacuumPassableExchangeCoeff), 0.5f);
@@ -121,6 +123,8 @@ namespace GridCellTemperature
 			Apply(outdoorHeatCapacityPerCell, data.outdoorHeatCapacityPerCell, resetValues);
 			Apply(outdoorHeatAbsorptionRate, data.outdoorHeatAbsorptionRate, resetValues);
 			Apply(outdoorTemperatureRecoveryRate, data.outdoorTemperatureRecoveryRate, resetValues);
+			Apply(vacuumIndoorExchangeMultiplier, data.vacuumIndoorExchangeMultiplier, resetValues);
+			Apply(vacuumOutdoorDiffusionMultiplier, data.vacuumOutdoorDiffusionMultiplier, resetValues);
 			Apply(doorExchangeCoeff, data.doorExchangeCoeff, resetValues);
 			Apply(ventExchangeCoeff, data.ventExchangeCoeff, resetValues);
 			Apply(vacuumPassableExchangeCoeff, data.vacuumPassableExchangeCoeff, resetValues);

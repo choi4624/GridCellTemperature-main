@@ -23,6 +23,8 @@
   <outdoorHeatCapacityPerCell>5</outdoorHeatCapacityPerCell>
   <outdoorHeatAbsorptionRate>0.05</outdoorHeatAbsorptionRate>
   <outdoorTemperatureRecoveryRate>0.01</outdoorTemperatureRecoveryRate>
+  <vacuumIndoorExchangeMultiplier IgnoreIfNoMatchingField="true">0.1</vacuumIndoorExchangeMultiplier>
+  <vacuumOutdoorDiffusionMultiplier IgnoreIfNoMatchingField="true">4</vacuumOutdoorDiffusionMultiplier>
   <doorExchangeCoeff>0.25</doorExchangeCoeff>
   <ventExchangeCoeff>1</ventExchangeCoeff>
   <vacuumPassableExchangeCoeff>0.5</vacuumPassableExchangeCoeff>

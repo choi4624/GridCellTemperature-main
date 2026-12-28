@@ -25,8 +25,9 @@ namespace GridCellTemperature.Core
 		{
 			var effectiveOutdoorTemperature = _hasFloorSnapshot ? _capturedOutdoorTemp : EffectiveOutdoorTemperature;
 			var temperatures = CurrentTemperatures;
-			var outdoorAbsorptionRate = Mathf.Clamp01(Settings.outdoorHeatAbsorptionRate.Value);
-			var outdoorRecoveryRate = Mathf.Clamp01(Settings.outdoorTemperatureRecoveryRate.Value);
+			var vacuumMultiplier = VacuumOutdoorMultiplier;
+			var outdoorAbsorptionRate = Mathf.Clamp01(Settings.outdoorHeatAbsorptionRate.Value * vacuumMultiplier);
+			var outdoorRecoveryRate = Mathf.Clamp01(Settings.outdoorTemperatureRecoveryRate.Value * vacuumMultiplier);
 			float absorbedTemperature = externalHeat;
 
 			if (outdoorAbsorptionRate > 0f && _outdoorCellCount > 0)

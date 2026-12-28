@@ -18,6 +18,11 @@
   <GridCellTemperature.SettingsOutdoorHeatAbsorptionRate>실외 열 흡수율</GridCellTemperature.SettingsOutdoorHeatAbsorptionRate>
   <GridCellTemperature.SettingsOutdoorTemperatureRecoveryRate>실외 온도 복귀율</GridCellTemperature.SettingsOutdoorTemperatureRecoveryRate>
 
+  <GridCellTemperature.SettingsVacuumHeader>진공 바이옴 열교환</GridCellTemperature.SettingsVacuumHeader>
+  <GridCellTemperature.SettingsVacuumDescription>진공 바이옴 맵에 적용되며, 지상 기준 설정값에 배율을 곱합니다. 실외로 열린 문과 환풍구는 기존 열교환을 유지합니다.</GridCellTemperature.SettingsVacuumDescription>
+  <GridCellTemperature.SettingsVacuumIndoorExchangeMultiplier>밀폐된 실내와 진공 실외 사이의 열교환</GridCellTemperature.SettingsVacuumIndoorExchangeMultiplier>
+  <GridCellTemperature.SettingsVacuumOutdoorDiffusionMultiplier>진공 실외 열 확산</GridCellTemperature.SettingsVacuumOutdoorDiffusionMultiplier>
+
   <GridCellTemperature.SettingsBuildingDefaultsHeader>건물 열교환 기본값</GridCellTemperature.SettingsBuildingDefaultsHeader>
   <GridCellTemperature.SettingsDoorExchangeCoeff>닫힌 문 열교환</GridCellTemperature.SettingsDoorExchangeCoeff>
   <GridCellTemperature.SettingsVentExchangeCoeff>환풍기 열교환 배율</GridCellTemperature.SettingsVentExchangeCoeff>

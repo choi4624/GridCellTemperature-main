@@ -29,6 +29,7 @@ namespace GridCellTemperature.Access
 		public static void Prefix(Building __instance, out Map __state)
 		{
 			__state = __instance.Map;
+			ThermalBuildingUtil.ClearVacuumBoundaries(__instance);
 		}
 
 		public static void Postfix(Building __instance, DestroyMode mode, Map __state)

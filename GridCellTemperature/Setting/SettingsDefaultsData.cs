@@ -20,6 +20,8 @@ namespace GridCellTemperature
 		public float outdoorHeatCapacityPerCell = 5f;
 		public float outdoorHeatAbsorptionRate = 0.05f;
 		public float outdoorTemperatureRecoveryRate = 0.01f;
+		public float vacuumIndoorExchangeMultiplier = 0.1f;
+		public float vacuumOutdoorDiffusionMultiplier = 4f;
 		public float doorExchangeCoeff = 0.25f;
 		public float ventExchangeCoeff = 1f;
 		public float vacuumPassableExchangeCoeff = 0.5f;

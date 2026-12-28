@@ -18,6 +18,11 @@
   <GridCellTemperature.SettingsOutdoorHeatAbsorptionRate>Outdoor heat absorption rate</GridCellTemperature.SettingsOutdoorHeatAbsorptionRate>
   <GridCellTemperature.SettingsOutdoorTemperatureRecoveryRate>Outdoor temperature recovery rate</GridCellTemperature.SettingsOutdoorTemperatureRecoveryRate>
 
+  <GridCellTemperature.SettingsVacuumHeader>Vacuum biome heat exchange</GridCellTemperature.SettingsVacuumHeader>
+  <GridCellTemperature.SettingsVacuumDescription>Applies to maps with a vacuum biome. Multipliers scale the corresponding ground-based settings. Open doors and vents to outdoors keep their normal exchange.</GridCellTemperature.SettingsVacuumDescription>
+  <GridCellTemperature.SettingsVacuumIndoorExchangeMultiplier>Sealed indoor exchange with vacuum</GridCellTemperature.SettingsVacuumIndoorExchangeMultiplier>
+  <GridCellTemperature.SettingsVacuumOutdoorDiffusionMultiplier>Vacuum outdoor heat diffusion</GridCellTemperature.SettingsVacuumOutdoorDiffusionMultiplier>
+
   <GridCellTemperature.SettingsBuildingDefaultsHeader>Building heat exchange defaults</GridCellTemperature.SettingsBuildingDefaultsHeader>
   <GridCellTemperature.SettingsDoorExchangeCoeff>Closed door heat exchange</GridCellTemperature.SettingsDoorExchangeCoeff>
   <GridCellTemperature.SettingsVentExchangeCoeff>Vent heat exchange multiplier</GridCellTemperature.SettingsVentExchangeCoeff>

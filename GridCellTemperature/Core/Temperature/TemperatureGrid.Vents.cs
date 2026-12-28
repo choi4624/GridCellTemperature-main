@@ -208,7 +208,7 @@ namespace GridCellTemperature.Core
 					continue;
 				}
 
-				var rate = Mathf.Clamp01(roomCoeff * Mathf.Max(0f, link.Multiplier));
+				var rate = Mathf.Clamp01(roomCoeff * Mathf.Max(0f, link.Multiplier) * VacuumOutdoorMultiplier);
 				var transfer = d * 0.5f * rate;
 				temps[indexA] -= transfer;
 				temps[indexB] += transfer;

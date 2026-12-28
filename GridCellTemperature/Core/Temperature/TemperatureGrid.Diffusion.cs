@@ -40,8 +40,11 @@ namespace GridCellTemperature.Core
 			internal float Air;
 			internal float Wall;
 			internal float WallMass;
+			internal bool Vacuum;
+			internal float VacuumIndoor;
+			internal float VacuumOutdoor;
 
-			internal static DiffusionSettings Capture() => new DiffusionSettings
+			internal static DiffusionSettings Capture(bool vacuum) => new DiffusionSettings
 			{
 				Coefficient = Settings.baseHeatTransferCoefficient.Value,
 				Sky = Settings.skyDiffusivity.Value,
@@ -49,7 +52,10 @@ namespace GridCellTemperature.Core
 				ThickRoof = Settings.thickRoofDiffusivity.Value,
 				Air = Settings.airDiffusivity.Value,
 				Wall = Settings.wallDiffusivity.Value,
-				WallMass = Settings.wallMassDiffusivity.Value
+				WallMass = Settings.wallMassDiffusivity.Value,
+				Vacuum = vacuum,
+				VacuumIndoor = vacuum ? VacuumSetting(Settings.vacuumIndoorExchangeMultiplier.Value, 0f, 1f, 0.1f) : 1f,
+				VacuumOutdoor = vacuum ? VacuumSetting(Settings.vacuumOutdoorDiffusionMultiplier.Value, 1f, 20f, 4f) : 1f
 			};
 
 			public bool Equals(DiffusionSettings other) =>
@@ -59,7 +65,10 @@ namespace GridCellTemperature.Core
 				&& ThickRoof == other.ThickRoof
 				&& Air == other.Air
 				&& Wall == other.Wall
-				&& WallMass == other.WallMass;
+				&& WallMass == other.WallMass
+				&& Vacuum == other.Vacuum
+				&& VacuumIndoor == other.VacuumIndoor
+				&& VacuumOutdoor == other.VacuumOutdoor;
 
 			public override bool Equals(object obj) => obj is DiffusionSettings other && Equals(other);
 			public override int GetHashCode() => Coefficient;
@@ -107,7 +116,7 @@ namespace GridCellTemperature.Core
 
 		private void PrepareDiffusion(IntVec3 size, RoofGrid roofGrid, bool fullMap)
 		{
-			var settings = DiffusionSettings.Capture();
+			var settings = DiffusionSettings.Capture(_isVacuumMap);
 			var settingsChanged = !settings.Equals(_diffusionSettings);
 			var revision = Volatile.Read(ref _diffusionRevision);
 			var len = _temperatures1.Length;
@@ -146,6 +155,7 @@ namespace GridCellTemperature.Core
 			var cellIsWall = !_ventilationGrids[index].HasValue && !_airCellGrid[index];
 
 			float roofWeight;
+			int kind = 0;
 			// Outdoor air returns to the global outdoor reservoir via AbsorbOutdoorCellHeat.
 			// Applying sky diffusivity here would discard local heat dumps before they can be absorbed.
 			if (_outdoorCellGrid[index])
@@ -154,7 +164,6 @@ namespace GridCellTemperature.Core
 			}
 			else
 			{
-				int kind;
 				if (_hasFloorSnapshot)
 				{
 					kind = _roofKinds[index];
@@ -173,11 +182,18 @@ namespace GridCellTemperature.Core
 				roofWeight = Mathf.Min(roofWeight, settings.Roof);
 			}
 
+			// Unroofed indoor air is directly exposed to space and keeps its normal exchange.
+			if (settings.Vacuum && !_outdoorCellGrid[index]
+			    && (kind != 0 || cellIsWall || VacuumBoundaryAt(index) == VacuumBoundarySealed))
+			{
+				roofWeight *= settings.VacuumIndoor;
+			}
+
 			var state = new DiffusionCellState();
-			state.East = EffectiveWeight(ExchangeWeight(x + 1, y, size, cellIsWall, settings), settings.Coefficient);
-			state.North = EffectiveWeight(ExchangeWeight(x, y + 1, size, cellIsWall, settings), settings.Coefficient);
-			state.West = EffectiveWeight(ExchangeWeight(x - 1, y, size, cellIsWall, settings), settings.Coefficient);
-			state.South = EffectiveWeight(ExchangeWeight(x, y - 1, size, cellIsWall, settings), settings.Coefficient);
+			state.East = DiffusionWeight(index, x + 1, y, size, cellIsWall, settings);
+			state.North = DiffusionWeight(index, x, y + 1, size, cellIsWall, settings);
+			state.West = DiffusionWeight(index, x - 1, y, size, cellIsWall, settings);
+			state.South = DiffusionWeight(index, x, y - 1, size, cellIsWall, settings);
 
 			var totalWeight = 0f;
 			totalWeight += state.East;

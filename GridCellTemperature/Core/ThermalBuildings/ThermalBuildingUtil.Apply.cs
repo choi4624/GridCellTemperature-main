@@ -91,9 +91,11 @@ namespace GridCellTemperature.Core
 			// cross it as open air in addition to the vent link. Block that local path
 			// and let the vent link carry the exchange, as it does for a wall vent.
 			var cellExchange = ThermalBuildingResolver.IsVentilatingDoor(building) ? (float?)0f : null;
+			var active = building.Spawned && IsVentilationActive(building);
 			foreach (var cell in building.OccupiedRect())
 			{
 				grid.SetThermalExchange(cell, cellExchange);
+				grid.SetVacuumBoundary(cell, active ? TemperatureGrid.VacuumBoundaryOpen : TemperatureGrid.VacuumBoundaryDefault);
 			}
 
 			if (building.Spawned && IsVentilationActive(building))
@@ -139,6 +141,26 @@ namespace GridCellTemperature.Core
 
 			grid.SetWallThermalCoeff(cell, null);
 			grid.SetThermalExchange(cell, null);
+			grid.SetVacuumBoundary(cell, TemperatureGrid.VacuumBoundaryDefault);
+		}
+
+		internal static void ClearVacuumBoundaries(Building building)
+		{
+			if (building?.Map == null || !ThermalBuildingResolver.TryResolveProfile(building, out _))
+			{
+				return;
+			}
+
+			var grid = TemperatureGrid.GridForThing(building);
+			if (grid == null)
+			{
+				return;
+			}
+
+			foreach (var cell in building.OccupiedRect())
+			{
+				grid.SetVacuumBoundary(cell, TemperatureGrid.VacuumBoundaryDefault);
+			}
 		}
 
 		private static void ApplyCell(Building building, ResolvedThermalProfile profile, TemperatureGrid grid, IntVec3 cell)
@@ -158,10 +180,19 @@ namespace GridCellTemperature.Core
 			if (profile.UsesWallThermalCoeffs)
 			{
 				grid.SetWallThermalCoeff(cell, profile.ThermalExchangeCoeff);
+				grid.SetVacuumBoundary(cell, profile.Role == ThermalBuildingRole.ThermalBarrier
+					? TemperatureGrid.VacuumBoundarySealed
+					: TemperatureGrid.VacuumBoundaryDefault);
 				return;
 			}
 
 			grid.SetThermalExchange(cell, profile.ThermalExchangeCoeff);
+			grid.SetVacuumBoundary(cell, profile.Role switch
+			{
+				ThermalBuildingRole.Door => TemperatureGrid.VacuumBoundarySealed,
+				ThermalBuildingRole.VacuumPassable or ThermalBuildingRole.OverWallThermal => TemperatureGrid.VacuumBoundaryOpen,
+				_ => TemperatureGrid.VacuumBoundaryDefault
+			});
 		}
 
 		/// <summary>
@@ -182,21 +213,25 @@ namespace GridCellTemperature.Core
 			{
 				grid.SetWallThermalCoeff(cell, null);
 				grid.SetThermalExchange(cell, Settings.vacuumPassableExchangeCoeff.Value);
+				grid.SetVacuumBoundary(cell, TemperatureGrid.VacuumBoundaryOpen);
 				return;
 			}
 
 			grid.SetThermalExchange(cell, null);
 			grid.SetWallThermalCoeff(cell, profile.ThermalExchangeCoeff);
+			grid.SetVacuumBoundary(cell, TemperatureGrid.VacuumBoundarySealed);
 		}
 
 		private static void ClearVacBarrierCell(TemperatureGrid grid, IntVec3 cell)
 		{
 			grid.SetWallThermalCoeff(cell, null);
 			grid.SetThermalExchange(cell, null);
+			grid.SetVacuumBoundary(cell, TemperatureGrid.VacuumBoundaryDefault);
 		}
 
 		private static void ClearThermalCell(TemperatureGrid grid, IntVec3 cell, ThermalBuildingRole role)
 		{
+			grid.SetVacuumBoundary(cell, TemperatureGrid.VacuumBoundaryDefault);
 			if (role is ThermalBuildingRole.ThermalBarrier or ThermalBuildingRole.ImpassableBuilding)
 			{
 				grid.SetWallThermalCoeff(cell, null);
